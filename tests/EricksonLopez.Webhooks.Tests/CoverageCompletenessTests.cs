@@ -3,6 +3,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -136,7 +137,7 @@ public sealed class CoverageCompletenessTests
     public async Task InMemoryWebhookReplayDetector_FullLifecycle_CoversEdgeCases()
     {
         using var defaultDetector = new InMemoryWebhookReplayDetector();
-        defaultDetector.CleanupInterval.Should().Be(TimeSpan.FromMinutes(2.5));
+        defaultDetector.CleanupInterval.Should().Be(TimeSpan.FromMinutes(5));
 
         using var tenMinDetector = new InMemoryWebhookReplayDetector(TimeSpan.FromMinutes(10));
         tenMinDetector.CleanupInterval.Should().Be(TimeSpan.FromMinutes(5));
@@ -230,9 +231,11 @@ public sealed class CoverageCompletenessTests
 
         WebhookSecret implicitFromStr = "implicit-secret";
         implicitFromStr.GetUnsecuredString().Should().Be("implicit-secret");
+        implicitFromStr.Value.Should().Be("implicit-secret");
+        implicitFromStr.AsSpan().SequenceEqual("implicit-secret".AsSpan()).Should().BeTrue();
 
-        string implicitToStr = implicitFromStr;
-        implicitToStr.Should().Be("implicit-secret");
+        string explicitToStr = (string)implicitFromStr;
+        explicitToStr.Should().Be("implicit-secret");
     }
 
     [Fact]
@@ -538,7 +541,7 @@ public sealed class CoverageCompletenessTests
     }
 
     [Fact]
-    public async Task InMemoryWebhookDeadLetterSink_ValidationAndProperties()
+    public async Task InMemoryWebhookDeadLetterSink_BoundaryArguments_EnforcesValidationAndProperties()
     {
         var actZero = () => new InMemoryWebhookDeadLetterSink(0);
         actZero.Should().Throw<ArgumentOutOfRangeException>().WithMessage("Max capacity must be greater than zero.*");
@@ -560,7 +563,7 @@ public sealed class CoverageCompletenessTests
     }
 
     [Fact]
-    public async Task WebhookSender_ConfigurationAndMetadataValidations()
+    public async Task WebhookSender_InvalidConfigurationAndMetadata_ReturnsExpectedErrors()
     {
         var mockHandler = new MockHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using var httpClient = new HttpClient(mockHandler);
@@ -1002,7 +1005,7 @@ public sealed class CoverageCompletenessTests
     }
 
     [Fact]
-    public async Task WebhookSigner_ConsecutiveSpacesAndCandidateLimits()
+    public async Task WebhookSigner_ConsecutiveSpacesAndCandidateLimits_EnforcesCeiling()
     {
         var payload = "{\"data\":\"hello\"}"u8.ToArray();
         var key = "whsec_candidate_test";

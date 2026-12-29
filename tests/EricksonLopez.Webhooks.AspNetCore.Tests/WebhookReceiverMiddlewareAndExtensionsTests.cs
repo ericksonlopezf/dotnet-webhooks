@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -399,7 +400,7 @@ public sealed class WebhookReceiverMiddlewareAndExtensionsTests
 
         var field = typeof(InMemoryWebhookReplayDetector).GetField("_retentionPeriod", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var retention = (TimeSpan)field!.GetValue(detector)!;
-        retention.Should().Be(TimeSpan.FromMinutes(5));
+        retention.Should().Be(TimeSpan.FromMinutes(10));
     }
 
     [Fact]

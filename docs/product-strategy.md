@@ -1,4 +1,4 @@
-# Product Strategy â€” EricksonLopez.Webhooks
+# Product Strategy — EricksonLopez.Webhooks
 
 ### From Feature Matrix to Competitive Strategy
 
@@ -24,7 +24,7 @@
 **Primary Profile**: .NET backend engineer (ASP.NET Core 8/9/10) who:
 - Builds SaaS platforms that dispatch event webhooks to third-party customer endpoints.
 - Consumes inbound webhooks from external providers (Stripe, GitHub, Shopify, Twilio).
-- Demands native DI, functional `Result<T>` error modeling, Clean Architecture, and seamless composition with the EricksonLopez ecosystem.
+- Demands native DI, functional `Result<T>` error modeling, Clean Architecture, and direct composition with the EricksonLopez ecosystem.
 - Operates under strict cryptographic and performance constraints (e.g., zero-allocation logging, Native AOT compilation).
 
 **Non-Target Profile**:
@@ -32,7 +32,7 @@
 - Teams preferring full Entity Framework Core storage dependencies where Native AOT is irrelevant $\rightarrow$ WebhookKit.
 
 ### Product Classification
-Specialized foundational library, **Tier 0 within the EricksonLopez ecosystem**. Designed for seamless composition with Outbox, Idempotency, and Mediator primitives. It does not replace enterprise message brokers or pub/sub backplanes.
+Specialized foundational library, **Tier 0 within the EricksonLopez ecosystem**. Designed to compose with Outbox, Idempotency, and Mediator primitives. It does not replace enterprise message brokers or pub/sub backplanes.
 
 ### Primary Use Cases
 1. SaaS applications dispatching webhooks to customer endpoints.
@@ -74,15 +74,15 @@ Specialized foundational library, **Tier 0 within the EricksonLopez ecosystem**.
 
 | Feature | Status | Urgency |
 |---|:---:|---|
-| HMAC-SHA256 outbound signing | âœ… | Baseline |
-| Constant-time HMAC-SHA256 verification | âœ… | Baseline |
-| Anti-replay timestamp validation | âœ… | Baseline |
-| Exponential backoff with jitter | âœ… | Baseline |
-| ASP.NET Core middleware | âœ… | Baseline |
-| DI via `IServiceCollection` | âœ… | Baseline |
-| **Multi-key secret rotation** | âœ… | Included in v1.0.0 (Release: 2026-09-23) |
-| **Structured logging (`[LoggerMessage]`)** | âœ… | Included in v1.0.0 (Release: 2026-09-23) |
-| **Comprehensive documentation & Quickstart** | âœ… | Included in v1.0.0 (Release: 2026-09-23) |
+| HMAC-SHA256 outbound signing | ✅ | Baseline |
+| Constant-time HMAC-SHA256 verification | ✅ | Baseline |
+| Anti-replay timestamp validation | ✅ | Baseline |
+| Exponential backoff with jitter | ✅ | Baseline |
+| ASP.NET Core middleware | ✅ | Baseline |
+| DI via `IServiceCollection` | ✅ | Baseline |
+| **Multi-key secret rotation** | ✅ | Included in v1.0.0 (Release: 2026-09-23) |
+| **Structured logging (`[LoggerMessage]`)** | ✅ | Included in v1.0.0 (Release: 2026-09-23) |
+| **Comprehensive documentation & Quickstart** | ✅ | Included in v1.0.0 (Release: 2026-09-23) |
 
 ### B. Critical Gaps Addressed
 
@@ -120,19 +120,19 @@ Specialized foundational library, **Tier 0 within the EricksonLopez ecosystem**.
 
 ## 4. Strategic Gaps & Resolution
 
-### GAP-01: Zero-Downtime Secret Rotation â€” RESOLVED
+### GAP-01: Zero-Downtime Secret Rotation — RESOLVED
 * **User Problem**: In production environments subject to SOC 2 or PCI-DSS rotation policies, rotating a webhook secret without multi-key verification requires receiver downtime or error-prone timing.
 * **Resolution**: Implemented `IReadOnlyList<string> SecretKeys` on `WebhookReceiverOptions` alongside `SecretKey` convenience property. Requests match if any active key satisfies the signature.
 
-### GAP-02: Structured Delivery Logging â€” RESOLVED
+### GAP-02: Structured Delivery Logging — RESOLVED
 * **User Problem**: Without structured logging, failed deliveries escalated to DLQ produce blind spots in production monitoring.
 * **Resolution**: Injected compile-time `[LoggerMessage]` source-generated partial methods tracking `DeliveryId`, `EventType`, `TargetUrl`, attempt counts, backoff duration, and status codes.
 
-### GAP-03: Quickstart & Documentation â€” RESOLVED
+### GAP-03: Quickstart & Documentation — RESOLVED
 * **User Problem**: Minimal documentation increases onboarding friction and stalls adoption.
 * **Resolution**: Authored comprehensive `README.md` with complete copy-paste code snippets for sender, receiver, rate limiting, and ecosystem composition.
 
-### GAP-04: OpenTelemetry Tracing & Metrics â€” RESOLVED
+### GAP-04: OpenTelemetry Tracing & Metrics — RESOLVED
 * **User Problem**: Enterprise deployments need distributed trace correlation across network hops.
 * **Resolution**: Ratified [ADR-004](adr/adr-004-opentelemetry-observability.md) and integrated `ActivitySource` (`webhook.send`) and `Meter` metrics (`webhook.deliveries.total`, `webhook.dead_letter.total`, duration histogram).
 
@@ -153,19 +153,19 @@ Composition pattern `EricksonLopez.Outbox` $\rightarrow$ `IWebhookSender` guaran
 
 ## 6. What We Must NOT Build (Boundary Protections)
 
-### NO-01: Subscription Management â€” PERMANENT REJECTION
+### NO-01: Subscription Management — PERMANENT REJECTION
 * **Justification**: Storing subscriber URLs, active state, and event mappings requires relational database persistence, schema migrations, and admin APIs. This belongs to the consuming application domain.
 * **Ratified in**: [ADR-003](adr/adr-003-subscription-management-scope-boundary.md).
 
-### NO-02: Event Cataloging & Schema Registries â€” PERMANENT REJECTION
+### NO-02: Event Cataloging & Schema Registries — PERMANENT REJECTION
 * **Justification**: Managing schemas, JSON schema validation, and developer portals turns a focused transport library into a complex platform.
 * **Ratified in**: [ADR-003](adr/adr-003-subscription-management-scope-boundary.md).
 
-### NO-03: Custom Pluggable Hashing Schemes â€” PERMANENT REJECTION
-* **Justification**: Allowing arbitrary legacy algorithms (e.g., MD5, SHA1) violates security invariants. The ecosystem standardizes strictly on HMAC-SHA256.
-* **Ratified in**: [ADR-002](adr/adr-002-package-existence-justification.md).
+### NO-03: Caller-Negotiated Hashing Agility in Core — PERMANENT REJECTION
+* **Justification**: Allowing caller-selectable or HTTP header-negotiated legacy hashing algorithms (e.g., MD5, SHA-1, or `alg=none`) inside the core Tier 0 engine introduces downgrade vectors. Core outbound/inbound protocols standardize strictly on HMAC-SHA256, while provider-pinned third-party payment and messaging schemes (`Stripe`, `CardNet`, `Azul`, `PayPal`, `BinancePay`, `MetaWhatsApp`) are isolated inside the satellite `EricksonLopez.Webhooks.PaymentGateways` package.
+* **Ratified in**: [ADR-002](adr/adr-002-package-existence-justification.md), [ADR-003](adr/adr-003-subscription-management-scope-boundary.md), and [ADR-012](adr/adr-012-payment-gateway-signature-schemes.md).
 
-### NO-04: Bespoke Circuit Breaker Implementation â€” DECOUPLED PATTERN
+### NO-04: Bespoke Circuit Breaker Implementation — DECOUPLED PATTERN
 * **Justification**: Polly v8 and ASP.NET Core's `AddResilienceHandler` provide industry-standard circuit breakers. Duplicating resilience logic in core violates Single Responsibility.
 
 ---
@@ -189,7 +189,7 @@ Composition pattern `EricksonLopez.Outbox` $\rightarrow$ `IWebhookSender` guaran
 | Performance Benchmark Harness | **✅ IMPLEMENTED** | v1.0.0 (Release: 2026-09-23) — [ADR-006](adr/adr-006-performance-benchmarking-and-allocation-budgets.md) | Quantifiable allocation budgets |
 | Persistent DLQ (EF Core) | **FUTURE PACKAGE** | Separate Extension | Preserves Tier 0 AOT independence |
 | Subscription Management | **PERMANENT REJECTION** | — | Codified in [ADR-003](adr/adr-003-subscription-management-scope-boundary.md) |
-| Pluggable Signing Algorithms | **PERMANENT REJECTION** | — | Cryptographic integrity invariant ([ADR-002](adr/adr-002-package-existence-justification.md)) |
+| Caller-Negotiated Hashing Agility in Core | **PERMANENT REJECTION** | — | Core pins HMAC-SHA256; provider-pinned schemes isolated in `PaymentGateways` ([ADR-002](adr/adr-002-package-existence-justification.md), [ADR-012](adr/adr-012-payment-gateway-signature-schemes.md)) |
 
 ---
 

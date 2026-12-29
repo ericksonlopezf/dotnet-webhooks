@@ -6,7 +6,8 @@ function loadThresholds(configPath = 'stryker-config.json') {
   let thresholds = { high: 100, low: 98, break: 95 };
   try {
     if (fs.existsSync(configPath)) {
-      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      const rawContent = fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '');
+      const config = JSON.parse(rawContent);
       const t = config['stryker-config']?.thresholds || config.thresholds || {};
       thresholds = { high: t.high ?? 100, low: t.low ?? 98, break: t.break ?? 95 };
     }
@@ -45,7 +46,8 @@ function main() {
   const jsonFiles = findJsonReports(targetDir);
   if (jsonFiles.length > 0) {
     try {
-      const data = JSON.parse(fs.readFileSync(jsonFiles[0], 'utf8'));
+      const rawReport = fs.readFileSync(jsonFiles[0], 'utf8').replace(/^\uFEFF/, '');
+      const data = JSON.parse(rawReport);
       if (data.mutationScore !== undefined) {
         score = Number(data.mutationScore);
       }

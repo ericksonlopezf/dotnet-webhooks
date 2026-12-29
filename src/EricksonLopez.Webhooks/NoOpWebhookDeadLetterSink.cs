@@ -15,7 +15,7 @@ public sealed class NoOpWebhookDeadLetterSink : IWebhookDeadLetterSink
 {
     /// <inheritdoc/>
     public Task EnqueueAsync(Uri targetUrl, WebhookPayload payload, WebhookDeliveryResult lastResult, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
+        => cancellationToken.IsCancellationRequested
+            ? Task.FromCanceled(cancellationToken)
+            : Task.CompletedTask;
 }

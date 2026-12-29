@@ -10,6 +10,7 @@ assignees: ericksonlopezf
 
 - [ ] `EricksonLopez.Webhooks`
 - [ ] `EricksonLopez.Webhooks.AspNetCore`
+- [ ] `EricksonLopez.Webhooks.PaymentGateways`
 - [ ] `EricksonLopez.Webhooks.Redis`
 - [ ] Tooling / Benchmarks / Documentation
 

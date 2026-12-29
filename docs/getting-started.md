@@ -35,10 +35,11 @@ dotnet add package EricksonLopez.Webhooks
 dotnet add package EricksonLopez.Webhooks.AspNetCore
 ```
 
-If deploying to clustered environments requiring distributed anti-replay or dead-letter storage, install the Redis provider:
+If deploying to clustered environments requiring distributed anti-replay or dead-letter storage, install the Redis provider (and optionally payment/messaging gateway signature schemes):
 
 ```bash
 dotnet add package EricksonLopez.Webhooks.Redis
+dotnet add package EricksonLopez.Webhooks.PaymentGateways
 ```
 
 ---
@@ -69,20 +70,23 @@ builder.Services.AddWebhooks(options =>
 Register the receiver validator and idempotency detector:
 
 ```csharp
+using System;
+using System.Security.Cryptography;
 using EricksonLopez.Webhooks.AspNetCore;
 
 builder.Services.AddWebhookReceiver(options =>
 {
-    options.SecretKey = builder.Configuration["Webhooks:SecretKey"] ?? "whsec_primary_secret";
+    options.SecretKey = builder.Configuration["Webhooks:SecretKey"]
+        ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     options.TimestampTolerance = TimeSpan.FromMinutes(5);
     options.MaxPayloadSizeBytes = 2 * 1024 * 1024; // 2 MB
 });
 
-// For single-node deployments:
-builder.Services.AddInMemoryReplayDetector(TimeSpan.FromMinutes(5));
+// For single-node deployments (2 * TimestampTolerance retention):
+builder.Services.AddInMemoryReplayDetector(TimeSpan.FromMinutes(10));
 
 // For clustered production deployments with Redis:
-// builder.Services.AddRedisWebhookReplayDetector(TimeSpan.FromMinutes(5));
+// builder.Services.AddRedisWebhookReplayDetector(TimeSpan.FromMinutes(10));
 // builder.Services.AddRedisWebhookDeadLetterSink("webhooks:dead_letter_queue");
 ```
 

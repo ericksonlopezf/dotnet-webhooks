@@ -1,7 +1,7 @@
 # ADR-002: Package Existence & Invariant Justification for EricksonLopez.Webhooks
 
 ## Status
-Accepted (Amended — Invariant 3 superseded by ADR-011)
+Accepted (Amended — Invariant 3 superseded by [ADR-011](./adr-011-standard-resilience-handler-delegation.md))
 
 ## Date
 2026-09-04
@@ -22,7 +22,7 @@ Its existence is justified by the following non-negotiable invariants:
 5. **Non-Destructive Inbound Stream Buffering**: Inbound ASP.NET Core middleware enables stream buffering without breaking downstream model binding and controller pipelines.
 6. **Protocol Isolation**: Isolates untrusted external HTTP integrations from internal reliable message buses.
 7. **Structured Logging & Diagnostics**: `WebhookSender` emits structured, contextual diagnostic logs (`ILogger<WebhookSender>`) tracking `DeliveryId`, `EventType`, `TargetUrl`, `StatusCode`, attempt counts, backoff delay, and DLQ escalation, defaulting safely to `NullLogger<WebhookSender>.Instance` in zero-dependency and Native AOT environments.
-8. **Zero-Downtime Secret Rotation**: Inbound verification evaluates against multiple active secret keys (`IReadOnlyList<string> SecretKeys`), allowing seamless cryptographic key rotation across external providers (e.g., periodic rotation policies) without service downtime or receipt failure.
+8. **Zero-Downtime Secret Rotation**: Inbound verification evaluates against multiple active secret keys (`IReadOnlyList<string> SecretKeys`), allowing zero-downtime cryptographic key rotation across external providers (e.g., periodic rotation policies) without service downtime or receipt failure.
 
 ### Clarification on Dead-Letter Queue Durability
 The core library provides `InMemoryWebhookDeadLetterSink` strictly as a lightweight, thread-safe buffer for development, testing, and single-instance deployments. For mission-critical durability across process restarts:

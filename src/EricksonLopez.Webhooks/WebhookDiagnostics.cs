@@ -14,15 +14,18 @@ public static class WebhookDiagnostics
     /// </summary>
     public const string DiagnosticSourceName = "EricksonLopez.Webhooks";
 
+    private static readonly string _assemblyVersion =
+        typeof(WebhookDiagnostics).Assembly.GetName().Version?.ToString(3) ?? "2.0.0";
+
     /// <summary>
     /// Represents the distributed tracing activity source for outbound and inbound webhook operations.
     /// </summary>
-    public static readonly ActivitySource ActivitySource = new(DiagnosticSourceName, "1.0.0");
+    public static readonly ActivitySource ActivitySource = new(DiagnosticSourceName, _assemblyVersion);
 
     /// <summary>
     /// Represents the metric meter instance for recording webhook telemetry.
     /// </summary>
-    public static readonly Meter Meter = new(DiagnosticSourceName, "1.0.0");
+    public static readonly Meter Meter = new(DiagnosticSourceName, _assemblyVersion);
 
     /// <summary>
     /// Represents a metric counter tracking the total number of outbound HTTP delivery attempts.

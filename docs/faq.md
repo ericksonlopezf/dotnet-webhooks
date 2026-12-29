@@ -45,8 +45,10 @@ Standard `HttpClient` preflight checks that resolve DNS before dispatch are vuln
 
 ---
 
-### 8. Does the library support both enterprise headers and StandardWebhooks?
-Yes. `WebhookProtocol` supports both:
+### 8. Which wire protocols and third-party gateway schemes does the ecosystem support?
+`WebhookProtocol` in the core library supports three wire protocols out of the box:
 - **EricksonLopez Enterprise Protocol**: `X-Webhook-Signature` (`v1=<hex>`), `X-Webhook-Timestamp`, `X-Webhook-Delivery-Id`, `X-Webhook-Event`.
-- **StandardWebhooks Specification**: `webhook-signature` (`v1,<base64>`), `webhook-timestamp`, `webhook-id`.
-Receivers configured with `WebhookReceiverProtocol.AutoDetect` automatically detect the appropriate protocol from the incoming headers.
+- **StandardWebhooks Specification**: `webhook-signature` (`v1,<base64>`), `webhook-timestamp`, `webhook-id`, `webhook-event` (including RFC 4648 Base64 decoding of `whsec_`-prefixed secrets).
+- **DGII Fiscal Protocol (`Dgii`)**: `X-FE-Signature` (`<hex>`), `X-FE-Timestamp`.
+
+Receivers configured with `WebhookReceiverProtocol.AutoDetect` automatically resolve the matching protocol from incoming headers. For third-party payment processors and messaging platforms with proprietary signing specifications (`Stripe`, `CardNet`, `Azul`, `PayPal`, `BinancePay`, `MetaWhatsApp`), install [`EricksonLopez.Webhooks.PaymentGateways`](api-reference.md#ericksonlopezwebhookspaymentgateways-iwebhooksignaturescheme-webhookverificationcontext-6-gateway-schemes-paymentgatewaywebhookservicecollectionextensions) and register `AddPaymentGatewayWebhookSchemes()`.

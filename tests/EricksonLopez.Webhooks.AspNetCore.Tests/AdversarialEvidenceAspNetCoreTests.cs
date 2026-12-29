@@ -11,10 +11,6 @@ using Xunit;
 
 namespace EricksonLopez.Webhooks.AspNetCore.Tests;
 
-/// <summary>
-/// Empirical adversarial evidence tests for EricksonLopez.Webhooks.AspNetCore.
-/// Reproduces security vulnerabilities, front-running attacks, and edge cases.
-/// </summary>
 public sealed class AdversarialEvidenceAspNetCoreTests
 {
     private const string SecretKey = "whsec_inbound_test_secret_key_12345";

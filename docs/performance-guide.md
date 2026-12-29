@@ -8,14 +8,15 @@ High-performance engineering directives, low-level cryptographic optimizations, 
 
 `EricksonLopez.Webhooks` is engineered for ultra-high-throughput ingestion and dispatch environments where Garbage Collector (GC) allocations on the hot path directly degrade tail latencies (p99/p99.9).
 
-| Operation / Path | Heap Allocation Budget | Defensive Optimization Technique |
+| Operation / Path | Heap Allocation Profile | Defensive Optimization Technique |
 |---|:---:|---|
-| **`WebhookSigner.ComputeSignature` (Span)** | **0 B** | `stackalloc byte[32]` for HMAC digests, `ArrayPool<byte>.Shared` for payload spans, and one-shot `HMACSHA256.HashData`. |
-| **`WebhookSigner.VerifySignature` (Span)** | **0 B** | `ReadOnlySpan<char>` tokenization, stackalloc binary decoding, and constant-time `FixedTimeEquals`. |
-| **Multi-Candidate Signature Tokenization** | **0 B** | Replaced `string.Split(' ')` with iterative span slicing and `IndexOf(' ')`. Bound to 5 candidates max. |
-| **Inbound Middleware Body Buffering** | **Bounded** | Reusable `MemoryStream` pooled via ASP.NET Core `request.EnableBuffering()`. Intact stream rewound to position 0. |
-| **Outbound Dispatch (`WebhookSender`)** | **Minimal** | Reuses `SocketsHttpHandler`, streams headers via `HttpCompletionOption.ResponseHeadersRead`, and disposes response message immediately. |
-| **Dead-Letter Serialization (Redis)** | **0 B reflection** | Zero reflection via compile-time source-generated `JsonSerializerContext` (`DeadLetterJsonContext`). |
+| **`WebhookSigner.VerifySignature` (Span)** | **0 B** | `ReadOnlySpan<char>` tokenization, `stackalloc` hex/Base64 decoding, `ArrayPool<byte>.Shared` canonical buffer rental, and constant-time `FixedTimeEquals`. |
+| **`WebhookSigner.ComputeSignature` (Span)** | **1 string (`v1=...`)** | `stackalloc byte[32]` for HMAC digests, `ArrayPool<byte>.Shared` for canonical buffers, and one-shot `HMACSHA256.HashData` (allocating only the returned signature `string`). |
+| **Gateway Span Verification (`Stripe`, `MetaWhatsApp`, `BinancePay`)** | **Minimal / 0 B HMAC** | Span header slicing, stack/pooled canonical message buffers, and constant-time digest evaluation without intermediate substrings. |
+| **Multi-Candidate Signature Tokenization** | **0 B** | Replaced `string.Split(' ')` with iterative `ReadOnlySpan<char>` slicing and `IndexOf(' ')`. Capped strictly at 5 candidates max. |
+| **Inbound Middleware Body Buffering** | **Bounded** | Non-destructive buffering via ASP.NET Core `request.EnableBuffering()` capped by `MaxPayloadSizeBytes`, rewound to position `0`. |
+| **Outbound Dispatch (`WebhookSender`)** | **Bounded (<= 512 B snippet)** | Reuses `SocketsHttpHandler`, streams headers via `HttpCompletionOption.ResponseHeadersRead`, skips body reads on 2xx, and caps non-2xx error snippet reads to 512 bytes. |
+| **Dead-Letter Serialization (Redis)** | **0 B reflection** | Zero reflection via compile-time source-generated `JsonSerializerContext` (`DeadLetterJsonContext`) and single-round-trip Lua enqueue. |
 
 ---
 
@@ -65,7 +66,8 @@ Compare execution results against the committed performance baseline:
 pwsh -File ./scripts/verify-benchmark-gate.ps1 `
   -ReportDir ./benchmarks/results `
   -BaselinePath ./benchmarks/results/baseline.json `
-  -MaxLatencyRegressionPercent 5.0
+  -MaxLatencyRegressionPercent 5.0 `
+  -FailOnMissingReports
 ```
 
 Continuous integration runs this gate on all pull requests affecting `src/**` and `benchmarks/**`.

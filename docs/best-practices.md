@@ -6,7 +6,7 @@ Architectural rules and operational guidance for engineering secure, fault-toler
 
 ## 1. Cryptographic Security & Secret Management
 
-- **Encapsulate Secrets in `WebhookSecret`**: Always wrap raw secret strings in [`WebhookSecret`](api-reference.md#webhooksecret-struct). This struct ensures `ToString()` evaluates to `"[REDACTED]"`, preventing accidental credential leakage into APM telemetry, structured logs, or crash dumps.
+- **Encapsulate Secrets in `WebhookSecret`**: Always wrap raw secret strings in [`WebhookSecret`](api-reference.md#ericksonlopezwebhookswebhooksecret). This struct ensures `ToString()` evaluates to `"[REDACTED]"` and prohibits implicit coercion to `string`, preventing accidental credential leakage into APM telemetry, structured logs, or crash dumps.
 - **Generate High-Entropy Symmetric Keys**: Secrets should consist of at least 32 cryptographically random bytes (256 bits) generated via `RandomNumberGenerator.GetBytes()` and encoded in Base64 or Hexadecimal format.
 - **Enforce Narrow Clock Skew Tolerance**: Keep `TimestampTolerance` bounded to 5 minutes (300 seconds) or less. Wider tolerance windows expand the exposure window for replay attacks.
 - **Execute Scheduled Secret Rotation**: Take advantage of zero-downtime key rotation by configuring multiple active keys in `WebhookReceiverOptions.SecretKeys`. Deploy the new key to receivers first, update senders to sign with the new key, and subsequently decommission the retired key.
@@ -42,5 +42,17 @@ Architectural rules and operational guidance for engineering secure, fault-toler
 ## 5. Observability & Telemetry
 
 - **Quantitative Metric Alarms**: Configure Prometheus / Grafana alerts on `webhook.deliveries.total` (filtering on status codes) and `webhook.dead_letter.total`. A sudden surge in dead-letter counts signals downstream partner outages or invalid cryptographic secrets.
-- **Distributed Trace Context Propagation**: Outbound dispatches automatically inject W3C `traceparent` and `tracestate` headers into HTTP requests, preserving distributed trace context across organizational network boundaries.
-- **Zero-Allocation Structured Logging**: All logging delegates within `WebhookSender`, `WebhookValidator`, and `WebhookEndpointFilter` utilize source-generated `[LoggerMessage]` partial methods.
+- **Controlled Distributed Trace Context Propagation**: Configure `WebhookSenderOptions.PropagateTraceContext` deliberately—keep it disabled (`false`) when dispatching to untrusted third-party endpoints so internal trace IDs and sampling flags are not leaked across trust boundaries, and enable it (`true`) only for trusted partner or internal webhook receivers.
+- **Zero-Allocation Structured Logging**: All logging delegates within `WebhookSender`, `WebhookValidator`, `WebhookReceiverMiddleware`, and `WebhookEndpointFilter` utilize source-generated `[LoggerMessage]` partial methods.
+
+---
+
+## 6. Architectural Guarantees vs. Consumer Responsibilities
+
+Understanding the exact boundary between transport-layer security guarantees provided by `EricksonLopez.Webhooks` and application-layer persistence guarantees owned by the consuming service is essential in production architectures:
+
+| Responsibility Domain | Guaranteed by `EricksonLopez.Webhooks` | Consumer Application Responsibility |
+|---|---|---|
+| **Crash-Safe Outbound At-Least-Once Dispatch** | Resilient in-process HTTP delivery via authority-partitioned Polly v8 retries (`SelectPipelineByAuthority()`), `Retry-After` honoring, SSRF-safe sockets, and terminal `IWebhookDeadLetterSink` escalation once `SendAsync` is invoked. | **Transactional Outbox Staging (`EricksonLopez.Outbox`)**: Persist domain events atomically inside the same ACID database transaction as business state mutations, and invoke `IWebhookSender.SendAsync` from an asynchronous Outbox worker so host crashes prior to HTTP dispatch never lose events. |
+| **Long-Horizon Business Idempotency** | Anti-replay defense within the active clock-skew window (`2 * TimestampTolerance`, e.g., 10 minutes) via `IWebhookReplayDetector` (`RedisWebhookReplayDetector` with tenant-scoped keys and deterministic synthetic keys when delivery IDs are absent). | **Persistent Inbox / Domain Idempotency (`EricksonLopez.Idempotency`)**: Deduplicate business event IDs in durable relational or key-value storage beyond the 10-minute anti-replay window. Legitimate SaaS providers retrying unacknowledged events hours later emit fresh timestamps and fresh signatures that pass transport verification by design. |
+| **Timestamp-Free Provider Schemes (Meta WhatsApp)** | `MetaWhatsAppWebhookSignatureScheme` (`X-Hub-Signature-256`) verifies HMAC-SHA256 payload integrity and origin authenticity in constant time. | **Mandatory Application-Layer Deduplication**: Because Meta's `X-Hub-Signature-256` protocol omits a signed timestamp header, cryptographic verification alone cannot expire old captured packets. Consumers MUST deduplicate Meta notification/message IDs (`entry[].changes[].value.messages[].id`) in `IWebhookReplayDetector` or an Inbox table and enforce strict HTTPS/TLS termination. |

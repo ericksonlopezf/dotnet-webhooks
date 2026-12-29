@@ -1,5 +1,8 @@
 // Copyright © Erickson Lopez. MIT License.
 const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const {
   loadThresholds,
   parseScoreFromDescription,
@@ -17,6 +20,37 @@ console.log('Running tests for verify-mutation-gate.js...\n');
   assert.strictEqual(thresholds.low, 98, 'Threshold low should be 98');
   assert.strictEqual(thresholds.break, 95, 'Threshold break should be 95');
   console.log('✅ Test 1 Passed: loadThresholds loads correct values from stryker-config.json');
+}
+
+// Test 1B: loadThresholds strips UTF-8 BOM and parses custom non-default thresholds without fallback warnings
+{
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stryker-bom-test-'));
+  const bomConfigPath = path.join(tempDir, 'stryker-config.json');
+  const customConfig = '\uFEFF' + JSON.stringify({
+    'stryker-config': {
+      thresholds: { high: 99, low: 97, break: 92 }
+    }
+  });
+  fs.writeFileSync(bomConfigPath, customConfig, 'utf8');
+
+  let warnEmitted = false;
+  const origWarn = console.warn;
+  console.warn = (...args) => {
+    warnEmitted = true;
+    origWarn(...args);
+  };
+
+  try {
+    const customThresholds = loadThresholds(tempDir);
+    assert.strictEqual(warnEmitted, false, 'Should not emit JSON.parse BOM warning');
+    assert.strictEqual(customThresholds.high, 99, 'Custom threshold high should be 99');
+    assert.strictEqual(customThresholds.low, 97, 'Custom threshold low should be 97');
+    assert.strictEqual(customThresholds.break, 92, 'Custom threshold break should be 92');
+    console.log('✅ Test 1B Passed: loadThresholds strips UTF-8 BOM and loads custom thresholds cleanly');
+  } finally {
+    console.warn = origWarn;
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
 }
 
 // Test 2: parseScoreFromDescription
@@ -269,5 +303,5 @@ function createMockCore() {
     console.log('✅ Test 8 Passed: Point 4 (Sub-break score) triggers conditional Stryker');
   }
 
-  console.log('\n🎉 ALL 8 TESTS PASSED SUCCESSFULLY!');
+  console.log('\n🎉 ALL 9 TESTS PASSED SUCCESSFULLY!');
 })();

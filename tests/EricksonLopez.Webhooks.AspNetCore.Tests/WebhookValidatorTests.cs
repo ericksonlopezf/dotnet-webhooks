@@ -740,7 +740,7 @@ public sealed class WebhookValidatorTests
     }
 
     [Fact]
-    public async Task ValidateRequestAsync_RecordsInboundValidationDiagnostics()
+    public async Task ValidateRequestAsync_WhenCalled_RecordsInboundValidationDiagnostics()
     {
         using var listener = new System.Diagnostics.Metrics.MeterListener();
         var sync = new object();

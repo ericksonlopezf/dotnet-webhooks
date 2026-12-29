@@ -1,6 +1,9 @@
-# Changelog — EricksonLopez.Webhooks
+# Changelog Reference Template — EricksonLopez.Webhooks
 
-All notable changes to this project will be documented in this file.
+> [!IMPORTANT]
+> This file is a Keep-a-Changelog formatting template for contributors. For the authoritative, up-to-date release history across `v1.0.0` and `v2.0.0`, consult the root [**`CHANGELOG.md`**](../CHANGELOG.md).
+
+All notable changes to this project are documented in [`CHANGELOG.md`](../CHANGELOG.md).
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).

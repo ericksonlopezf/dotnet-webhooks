@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
@@ -657,7 +658,7 @@ public sealed class WebhookSenderTests
     }
 
     [Fact]
-    public void SanitizeTargetUrl_CoversAllQueryAndFragmentCombinations()
+    public void SanitizeTargetUrl_QueryAndFragmentCombinations_StripsSensitiveComponents()
     {
         var plain = new Uri("https://api.subscriber.com/webhooks");
         WebhookSender.SanitizeTargetUrl(plain).Should().BeSameAs(plain);

@@ -15,5 +15,10 @@ public enum WebhookSenderProtocol
     /// <summary>
     /// Specifies the StandardWebhooks specification header format (<c>webhook-*</c>).
     /// </summary>
-    Standard = 1
+    Standard = 1,
+
+    /// <summary>
+    /// Specifies the Dominican Republic DGII electronic invoicing webhook protocol format using <c>X-FE-*</c> headers and raw lowercase hex signature.
+    /// </summary>
+    Dgii = 3
 }

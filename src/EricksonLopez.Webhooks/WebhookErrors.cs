@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Globalization;
 using EricksonLopez.Result;
 
 namespace EricksonLopez.Webhooks;
@@ -19,7 +20,7 @@ public static class WebhookErrors
     public static Error DeliveryFailed(Uri targetUrl, int attempts, string? detail) =>
         Error.Failure(
             "WebhookSender.DeliveryFailed",
-            $"Webhook delivery to '{targetUrl}' failed after {attempts} attempts. Detail: {detail ?? "Unknown error"}.");
+            string.Create(CultureInfo.InvariantCulture, $"Webhook delivery to '{targetUrl}' failed after {attempts} attempts. Detail: {detail ?? "Unknown error"}."));
 
     /// <summary>
     /// Creates an error representing a security policy violation, such as an SSRF attempt.
@@ -40,7 +41,7 @@ public static class WebhookErrors
     public static Error Timeout(Uri targetUrl, TimeSpan timeout) =>
         Error.Failure(
             "WebhookSender.OverallTimeout",
-            $"Webhook delivery to '{targetUrl}' exceeded the overall delivery timeout limit of {timeout.TotalSeconds:F1}s.");
+            string.Create(CultureInfo.InvariantCulture, $"Webhook delivery to '{targetUrl}' exceeded the overall delivery timeout limit of {timeout.TotalSeconds:F1}s."));
 
     /// <summary>
     /// Creates an error representing an invalid webhook configuration.
@@ -60,5 +61,5 @@ public static class WebhookErrors
     public static Error PayloadTooLarge(long maxSizeBytes) =>
         Error.Validation(
             "WebhookSender.PayloadTooLarge",
-            $"The payload exceeds the maximum permitted size of {maxSizeBytes} bytes.");
+            string.Create(CultureInfo.InvariantCulture, $"The payload exceeds the maximum permitted size of {maxSizeBytes} bytes."));
 }

@@ -1,20 +1,20 @@
 # EricksonLopez.Webhooks
 
-Production-ready webhook engine for .NET 8/9/10: resilient outbound delivery with Polly v8 & socket-level SSRF mitigation, Redis distributed DLQ & anti-replay defense, and ASP.NET Core inbound verification middleware with Native AOT & OpenTelemetry.
+Production-ready webhook engine for .NET 10.0 LTS: resilient outbound delivery with Polly v8 & socket-level SSRF mitigation, Redis distributed DLQ & anti-replay defense, ASP.NET Core inbound verification middleware, and provider-pinned payment/messaging gateway signature schemes with Native AOT & OpenTelemetry.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ericksonlopezf/dotnet-webhooks/main.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/ericksonlopezf/dotnet-webhooks/actions/workflows/main.yml)
 [![Coverage](https://img.shields.io/codecov/c/github/ericksonlopezf/dotnet-webhooks?style=for-the-badge&logo=codecov&logoColor=white)](https://codecov.io/gh/ericksonlopezf/dotnet-webhooks)
 [![Quality Gate](https://img.shields.io/sonar/quality_gate/ericksonlopezf_dotnet-webhooks?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/summary/new_code?id=ericksonlopezf_dotnet-webhooks)
-[![Mutation Score](https://img.shields.io/badge/Mutation_Score-100%25-brightgreen?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/testing-roadmap.md)
+[![Mutation Score](https://img.shields.io/badge/Mutation_Score-95%25%2B-brightgreen?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/.github/workflows/mutation-testing.yml)
 [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Webhooks?style=for-the-badge&logo=nuget&logoColor=white&color=512BD4)](https://www.nuget.org/packages/EricksonLopez.Webhooks)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/EricksonLopez.Webhooks?style=for-the-badge&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/EricksonLopez.Webhooks)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/LICENSE)
-[![.NET](https://img.shields.io/badge/.NET_8_%7C_9_%7C_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![.NET](https://img.shields.io/badge/.NET_10_LTS-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![NativeAOT](https://img.shields.io/badge/NativeAOT-Compatible-brightgreen?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot)
 
 ---
 
-`EricksonLopez.Webhooks` is an enterprise-grade, high-performance webhook delivery engine, distributed Redis cluster provider, and ASP.NET Core inbound verification middleware for modern .NET (`.NET 8`, `.NET 9`, `.NET 10`). Designed for mission-critical, high-throughput architectures, it establishes a cryptographically hardened boundary between internal domain services and untrusted external HTTP endpoints, delivering timing side-channel immunity (`CryptographicOperations.FixedTimeEquals`), socket-level SSRF and DNS rebinding mitigation (`SafeSocketsHttpHandler`), anti-replay defense via configurable clock skew tolerance and distributed token caching (`IWebhookReplayDetector`), resilient outbound dispatch via Polly v8, guaranteed dead-letter escalation (`IWebhookDeadLetterSink`), zero-downtime secret rotation, built-in zero-allocation structured logging, and 100% Native AOT compatibility.
+`EricksonLopez.Webhooks` is a webhook delivery engine, distributed Redis replay store, and ASP.NET Core inbound signature verification suite for `.NET 10.0 LTS`. Designed for mission-critical, high-throughput architectures, it establishes a cryptographically hardened boundary between internal domain services and untrusted external HTTP endpoints, delivering timing side-channel immunity (`CryptographicOperations.FixedTimeEquals`), socket-level SSRF and DNS rebinding mitigation (`SafeSocketsHttpHandler`), anti-replay defense via configurable clock skew tolerance and distributed token caching (`IWebhookReplayDetector`), authority-partitioned resilient outbound dispatch via Polly v8, guaranteed dead-letter escalation (`IWebhookDeadLetterSink`), zero-downtime secret rotation, built-in zero-allocation structured logging, and 100% Native AOT compatibility.
 
 ---
 
@@ -24,20 +24,22 @@ Production-ready webhook engine for .NET 8/9/10: resilient outbound delivery wit
 - [Key Features](#-key-features)
 - [Ecosystem](#-ecosystem)
 - [Documentation](#-documentation)
-  - [Step-by-Step Architecture Roadmap](#-step-by-step-architecture-roadmap)
+  - [Step-by-Step Interactive Showcase (Levels 00 to 11)](#-step-by-step-interactive-showcase-levels-00-to-11)
   - [Technical Reference & Architecture Guides](#-technical-reference--architecture-guides)
   - [Architectural Decision Records (ADRs)](#-architectural-decision-records-adrs)
 - [Installation](#-installation)
   - [1. Core Outbound Delivery & Cryptographic Engine](#1-core-outbound-delivery--cryptographic-engine)
   - [2. Inbound Receiver Middleware for ASP.NET Core](#2-inbound-receiver-middleware-for-aspnet-core)
   - [3. Distributed Redis Replay Defense & Dead-Letter Sink](#3-distributed-redis-replay-defense--dead-letter-sink)
+  - [4. Payment & Messaging Gateway Signature Schemes](#4-payment--messaging-gateway-signature-schemes)
 - [Quick Start](#-quick-start)
   - [1. Resilient Outbound Delivery](#1-resilient-outbound-delivery)
   - [2. Inbound Webhook Reception in ASP.NET Core](#2-inbound-webhook-reception-in-aspnet-core)
   - [3. Distributed Replay Defense & DLQ with Redis](#3-distributed-replay-defense--dlq-with-redis)
   - [4. Zero-Downtime Secret Rotation](#4-zero-downtime-secret-rotation)
-  - [5. Dual-Protocol Header Compatibility](#5-dual-protocol-header-compatibility)
+  - [5. Triple-Protocol Header Compatibility](#5-triple-protocol-header-compatibility)
   - [6. Dead-Letter Queue Inspection](#6-dead-letter-queue-inspection)
+  - [7. Payment & Messaging Gateway Signature Schemes](#7-payment--messaging-gateway-signature-schemes)
 - [Core Use Cases](#-core-use-cases)
   - [Use Case 1: Transactional Outbox Worker Dispatch](#use-case-1-transactional-outbox-worker-dispatch)
   - [Use Case 2: Inbound Payment & SaaS Callback Protection](#use-case-2-inbound-payment--saas-callback-protection)
@@ -61,7 +63,7 @@ Production-ready webhook engine for .NET 8/9/10: resilient outbound delivery wit
   - [Allocation Budgets & Micro-Benchmarks](#allocation-budgets--micro-benchmarks)
 - [Compatibility & Technical Matrix](#-compatibility--technical-matrix)
   - [Target Frameworks & Native AOT Support](#target-frameworks--native-aot-support)
-  - [Dual-Protocol Header Mapping](#dual-protocol-header-mapping)
+  - [Triple-Protocol Header Mapping](#triple-protocol-header-mapping)
   - [Inbound Security Error Mapping](#inbound-security-error-mapping)
 - [Architecture & Design Principles](#-architecture--design-principles)
   - [Outbound & Inbound Pipeline Architecture](#outbound--inbound-pipeline-architecture)
@@ -115,56 +117,71 @@ Communicating with external SaaS providers, payment gateways, and third-party we
 - 📬 **Dead-Letter Queue (DLQ) Contract**: Guaranteed escalation of terminal failures with comprehensive delivery diagnostics via `IWebhookDeadLetterSink`.
 - 🌊 **Non-Destructive Stream Buffering**: Safe ASP.NET Core request stream management preserving downstream model binding.
 - 🔄 **Zero-Downtime Secret Rotation**: Support for multiple concurrent active keys (`SecretKeys`) evaluated in constant time per key.
-- 🌐 **Dual-Protocol Compatibility**: Seamlessly supports enterprise headers (`X-Webhook-*`) and the StandardWebhooks specification (`webhook-*`).
+- 🌐 **Triple-Protocol Compatibility**: Supports `EricksonLopez` headers (`X-Webhook-*`), the StandardWebhooks specification (`webhook-*` with `whsec_` Base64 secret decoding), and the `WebhookProtocol.Dgii` raw lowercase-hex `X-FE-*` profile (`WebhookHeaders.DgiiSignature` = `X-FE-Signature`, `WebhookHeaders.DgiiTimestamp` = `X-FE-Timestamp`) retained in core per [`adr-005`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-005-dual-protocol-header-compatibility.md) for backward compatibility (potential extraction to a domain-specific adapter is deferred to a future major version).
+- 💳 **Payment & Messaging Gateway Signature Schemes**: Dedicated provider-pinned verifiers for `Stripe`, `CardNet`, `Azul`, `PayPal` (RSA-SHA256 + CRC32), `BinancePay` (RSA-SHA256), and `MetaWhatsApp` (`X-Hub-Signature-256`).
 - 📝 **Zero-Allocation Structured Logging**: High-performance compile-time `[LoggerMessage]` telemetry without heap allocations or boxing.
 - 📊 **Native OpenTelemetry Observability**: Built-in BCL `ActivitySource` (`webhook.send`) and `Meter` metrics (`webhook.deliveries.total`, `webhook.dead_letter.total`, `webhook.delivery.duration`, `webhook.inbound.validations.total`).
 - ⚡ **Railway-Oriented Programming**: First-class integration with `EricksonLopez.Result` returning `Result<WebhookDeliveryResult>`.
-- 🚀 **100% Native AOT & Trimming**: Zero dynamic reflection; fully validated for ahead-of-time compilation on .NET 8, .NET 9, and .NET 10.
+- 🚀 **100% Native AOT & Trimming**: Zero dynamic reflection; fully validated for ahead-of-time compilation on .NET 10.0 LTS.
 
 ---
 
 ## 📦 Ecosystem
 
-The ecosystem is divided into three focused, autonomous packages:
+The ecosystem is divided into four focused, autonomous packages:
 
 | Package | Version | Description |
 |---|---|---|
-| [`EricksonLopez.Webhooks`](https://www.nuget.org/packages/EricksonLopez.Webhooks) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Webhooks?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Webhooks) | Core outbound dispatcher (`IWebhookSender`), HMAC-SHA256 signer, SSRF safe socket handler, and DLQ contracts. |
-| [`EricksonLopez.Webhooks.AspNetCore`](https://www.nuget.org/packages/EricksonLopez.Webhooks.AspNetCore) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Webhooks.AspNetCore?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Webhooks.AspNetCore) | Inbound verification middleware, multi-secret rotation, replay detection, and non-destructive stream buffering for ASP.NET Core. |
-| [`EricksonLopez.Webhooks.Redis`](https://www.nuget.org/packages/EricksonLopez.Webhooks.Redis) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Webhooks.Redis?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Webhooks.Redis) | Redis-backed distributed replay detector (`IWebhookReplayDetector`) and persistent dead-letter queue sink (`IWebhookDeadLetterSink`). |
+| [`EricksonLopez.Webhooks`](https://www.nuget.org/packages/EricksonLopez.Webhooks) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Webhooks?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Webhooks) | Core outbound dispatcher (`IWebhookSender`), HMAC-SHA256 signer, timestamped verifier (`ITimestampedWebhookVerifier`), SSRF safe socket handler, and DLQ contracts. |
+| [`EricksonLopez.Webhooks.AspNetCore`](https://www.nuget.org/packages/EricksonLopez.Webhooks.AspNetCore) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Webhooks.AspNetCore?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Webhooks.AspNetCore) | Inbound verification middleware, Minimal APIs endpoint filter (`RequireWebhookSignature`), multi-secret rotation, replay detection, and non-destructive stream buffering for ASP.NET Core. |
+| [`EricksonLopez.Webhooks.Redis`](https://www.nuget.org/packages/EricksonLopez.Webhooks.Redis) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Webhooks.Redis?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Webhooks.Redis) | Redis-backed distributed replay detector (`IWebhookReplayDetector`) and atomic Lua-bounded dead-letter queue sink (`IWebhookDeadLetterSink`). |
+| [`EricksonLopez.Webhooks.PaymentGateways`](https://www.nuget.org/packages/EricksonLopez.Webhooks.PaymentGateways) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Webhooks.PaymentGateways?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Webhooks.PaymentGateways) | Provider-pinned inbound webhook signature schemes (`Stripe`, `CardNet`, `Azul`, `PayPal`, `BinancePay`, `MetaWhatsApp`). |
 
 ---
 
 ## 📚 Documentation
 
-> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-webhooks/tree/main/docs](https://github.com/ericksonlopezf/dotnet-webhooks/tree/main/docs)
+> 🌐 **Official Portal & Documentation Hubs:** [EricksonLopez.Webhooks Library Landing](https://ericksonlopez.dev/libraries/webhooks/) · [Conceptual Docs](https://ericksonlopez.dev/docs/webhooks/) · [API Reference](https://ericksonlopez.dev/api-reference/webhooks/) · [GitHub Docs](https://github.com/ericksonlopezf/dotnet-webhooks/tree/main/docs)
 
-### 🎓 Step-by-Step Architecture Roadmap
+### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 11)
 
-| Level | Topic | Description |
+The executable reference implementation in [`samples/EricksonLopez.Webhooks.Showcase`](https://github.com/ericksonlopezf/dotnet-webhooks/tree/main/samples/EricksonLopez.Webhooks.Showcase) demonstrates 100% of the public API surface across 12 progressive levels (`00`–`11`):
+
+| Level | Topic | Source Module |
 |---|---|---|
-| [**Level 1**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/README.md#level-1-quick-introduction--adoption-application-developers) | **Quickstart & Adoption** | Rapid integration for outbound sending and inbound ASP.NET Core receiving in under 10 minutes. |
-| [**Level 2**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/README.md#level-2-architecture-invariants--threat-model-architects--secops) | **Architecture & Invariants** | Deep dive into the 8 non-negotiable architectural invariants and threat model. |
-| [**Level 3**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/README.md#level-3-competitive-analysis--strategy-product-leads--principals) | **Competitive Intelligence** | Dimension-by-dimension parity audit vs. Svix, WebhookKit, and Polly. |
-| [**Level 4**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/README.md#level-4-lifecycle-governance--contribution-engineers--maintainers) | **Governance & Testing** | Mutation testing benchmarks, CI/CD pipeline, and contribution standards. |
+| **Level 00** | **Conceptual Foundations** | [`Level00_Conceptual.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level00_Conceptual.cs) |
+| **Level 01** | **Quick Start & Basic Signing** | [`Level01_QuickStart.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level01_QuickStart.cs) |
+| **Level 02** | **Full Configuration & Protocol Options** | [`Level02_FullConfiguration.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level02_FullConfiguration.cs) |
+| **Level 03** | **Real-World Outbound & Inbound Use Cases** | [`Level03_RealWorldUseCases.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level03_RealWorldUseCases.cs) |
+| **Level 04** | **Advanced Integration & Payment Gateways** | [`Level04_AdvancedIntegration.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level04_AdvancedIntegration.cs) |
+| **Level 05** | **Streaming & High-Throughput Processing** | [`Level05_StreamingAndProcessing.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level05_StreamingAndProcessing.cs) |
+| **Level 06** | **Error Handling & Polly v8 Resilience** | [`Level06_ErrorHandlingAndResilience.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level06_ErrorHandlingAndResilience.cs) |
+| **Level 07** | **Scalability & Replay Defense** | [`Level07_ScalabilityAndReplayDefense.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level07_ScalabilityAndReplayDefense.cs) |
+| **Level 08** | **Customization & Extensibility** | [`Level08_Customization.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level08_Customization.cs) |
+| **Level 09** | **Distributed Redis Extensions** | [`Level09_RedisExtensions.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level09_RedisExtensions.cs) |
+| **Level 10** | **Enterprise Architecture & Telemetry** | [`Level10_EnterpriseArchitecture.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level10_EnterpriseArchitecture.cs) |
+| **Level 11** | **Comprehensive Public API Coverage** | [`Level11_ComprehensiveApiCoverage.cs`](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Levels/Level11_ComprehensiveApiCoverage.cs) |
 
 ### 📖 Technical Reference & Architecture Guides
 
-- [**Official Executable Showcase**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Sample/Program.cs) — Reference implementation covering 100% of the public API surface across 11 progressive levels.
-- [**Official Cookbook**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/cookbook.md) — 10 production-ready recipes with full copy-paste code, architectural rationale, and anti-pattern warnings.
-- [**API Reference**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/api-reference.md) — Microsoft Learn-style API documentation detailing signatures, parameters, exceptions, and usage boundaries for every public type.
-- [**Architecture Guide**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/architecture-guide.md) — Comprehensive Mermaid topology, outbound/inbound sequence diagrams, and delivery state machines.
+- [**Official Executable Showcase**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/samples/EricksonLopez.Webhooks.Showcase/Program.cs) — Reference implementation covering 100% of the public API surface across 12 progressive levels (`00`–`11`).
+- [**Public API Inventory**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/showcase/api-inventory.md) — Complete 9-column AST-derived contract inventory across all four packages.
+- [**Invariant-Driven Functional Map**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/showcase/functional-map.md) — Five formal invariant axes and Archetype III end-to-end transition contracts.
+- [**Architectural Overview**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/architecture.md) — Four-package topology, Mermaid 12 diagrams, and contract model.
+- [**Official Cookbook**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/cookbook.md) — 10 production-ready recipes with compilable C# 14 code, best practices, and pitfalls.
+- [**API Reference**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/api-reference.md) — 12-section Microsoft Learn-style API documentation for every public contract.
+- [**Architecture Guide**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/architecture-guide.md) — Extended Mermaid topology, outbound/inbound sequence diagrams, and delivery state machines.
+- [**Performance Overview**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/performance.md) — Executive summary of zero-allocation verification, LOH immunity, and regression gates.
 - [**Performance & Allocation Guide**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/performance-guide.md) — Memory budgets, zero-allocation span hashing, and Large Object Heap (LOH) defense.
 - [**Best Practices & Operational Excellence**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/best-practices.md) — Production guidelines for cryptographic security, network defense, and distributed reliability.
 - [**CI/CD Pipeline Architecture**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/ci-cd-pipeline.md) — Workflows, quality gates, release engineering, and supply chain security.
 - [**Troubleshooting & Common Pitfalls**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/troubleshooting.md) — Diagnosing 401 Unauthorized, 413 Payload Too Large, SSRF rejections, and stream issues.
 - [**FAQ**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/faq.md) — Frequently asked questions regarding side channels, replay protection, and secret rotation.
-- [**Migration Guide**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/migration-guide.md) — Step-by-step upgrade guide from legacy ad-hoc solutions to hardened v1.0.0 (Release: 2026-09-23).
+- [**Migration Guide (v2.0.0)**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/migration-v2.md) — Step-by-step upgrade guide from v1.0.0 and legacy ad-hoc solutions to hardened v2.0.0.
 - [**Architectural Justification Document**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/architectural-justification.md) — Comprehensive technical defense, 8 architectural invariants, and security threat model.
-- [**Documentation Master Guide**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/README.md) — Four-level reading hierarchy and architectural roadmap.
+- [**Documentation Master Guide**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/readme.md) — Four-level reading hierarchy and architectural roadmap.
 - [**Competitive Parity Audit**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/competitive-parity-audit.md) — Detailed feature-by-feature comparative analysis against industry solutions.
 - [**Product Strategy Blueprint**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/product-strategy.md) — Architectural doctrine, structural advantages, and strategic opportunity matrix.
-- [**Framework Testing Roadmap**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/testing-roadmap.md) — Empirical code coverage matrices and Stryker mutation testing gates.
 - [**Formal Changelog**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/CHANGELOG.md) — Release notes and breaking change migration guides adhering to Keep a Changelog.
 
 ### 🏛️ Architectural Decision Records (ADRs)
@@ -175,13 +192,14 @@ All major architectural decisions and scope boundaries are formally documented:
 - [**ADR-002: Package Existence & Invariant Justification**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-002-package-existence-justification.md) — Principles 14 & 15 justification and architectural invariants.
 - [**ADR-003: Subscription Management & Event Cataloging Scope Boundary**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-003-subscription-management-scope-boundary.md) — Separation of transport mechanics from application-layer persistence.
 - [**ADR-004: OpenTelemetry Observability via ActivitySource & Meter**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-004-opentelemetry-observability.md) — Zero-allocation BCL distributed tracing and telemetry metrics.
-- [**ADR-005: Dual-Protocol Header Compatibility**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-005-dual-protocol-header-compatibility.md) — Seamless support for EricksonLopez and StandardWebhooks conventions.
+- [**ADR-005: Triple-Protocol Header Compatibility**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-005-dual-protocol-header-compatibility.md) — Multi-protocol header binding for `EricksonLopez`, `StandardWebhooks`, and `Dgii` conventions.
 - [**ADR-006: Performance Benchmarking Harness & Memory Allocation Budgets**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-006-performance-benchmarking-and-allocation-budgets.md) — BenchmarkDotNet suite and zero-allocation constraints.
 - [**ADR-007: Minimal APIs Endpoint Filter**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-007-minimal-apis-endpoint-filter.md) — Route-level webhook verification filter for ASP.NET Core Minimal APIs.
 - [**ADR-008: Zero-Allocation Span Signature Verification**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-008-zero-allocation-span-signature-verification.md) — Stack-allocated HMAC hashing and constant-time span comparisons.
 - [**ADR-009: Distributed DLQ & Replay Detection with Redis**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-009-distributed-dlq-and-replay-detection-with-redis.md) — Cluster-wide replay detection and Redis dead-letter queue sink.
 - [**ADR-010: SSRF Defense & DNS Rebinding Mitigation**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-010-ssrf-defense-and-dns-rebinding-mitigation.md) — Neutralizing TOCTOU DNS rebinding via ConnectCallback socket validation.
-- [**ADR-011: Outbound Resilience Delegation via Microsoft.Extensions.Http.Resilience**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-011-standard-resilience-handler-delegation.md) — Single-attempt dispatcher architecture; retry, rate-limiting, and backoff delegated to Polly via `AddStandardResilienceHandler`.
+- [**ADR-011: Outbound Resilience Delegation via Microsoft.Extensions.Http.Resilience**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-011-standard-resilience-handler-delegation.md) — Single-attempt dispatcher architecture with authority-partitioned resilience pipelines (`SelectPipelineByAuthority()`).
+- [**ADR-012: Satellite Payment & Messaging Gateway Signature Schemes**](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-012-payment-gateway-signature-schemes.md) — Provider-pinned inbound verification schemes for Stripe, CardNet, Azul, PayPal, BinancePay, and Meta WhatsApp.
 - [**Master ADR Catalog Index**](https://github.com/ericksonlopezf/dotnet-webhooks/tree/main/docs/adr) — Catalog overview and decision log.
 
 ---
@@ -203,6 +221,11 @@ dotnet add package EricksonLopez.Webhooks.AspNetCore
 ### 3. Distributed Redis Replay Defense & Dead-Letter Sink
 ```bash
 dotnet add package EricksonLopez.Webhooks.Redis
+```
+
+### 4. Payment & Messaging Gateway Signature Schemes
+```bash
+dotnet add package EricksonLopez.Webhooks.PaymentGateways
 ```
 
 ---
@@ -280,14 +303,9 @@ public sealed class OrderNotificationService
 For strongly-typed payload objects, use the `SendAsync<T>` extension which accepts a `JsonTypeInfo<T>` to remain fully Native AOT compatible:
 
 ```csharp
+using System;
 using System.Text.Json.Serialization;
 using EricksonLopez.Webhooks;
-
-// Define your payload type with source-generated JSON serialization:
-[JsonSerializable(typeof(OrderCreatedEvent))]
-internal partial class WebhookPayloadJsonContext : JsonSerializerContext { }
-
-public record OrderCreatedEvent(string OrderId, decimal Amount, string Currency);
 
 // Dispatch without any reflection — fully Native AOT safe:
 var orderEvent = new OrderCreatedEvent("ord-9821", 150.00m, "USD");
@@ -299,6 +317,12 @@ var result = await _webhookSender.SendAsync(
     data: orderEvent,
     jsonTypeInfo: WebhookPayloadJsonContext.Default.OrderCreatedEvent,
     cancellationToken: ct);
+
+// Define your payload type with source-generated JSON serialization:
+public record OrderCreatedEvent(string OrderId, decimal Amount, string Currency);
+
+[JsonSerializable(typeof(OrderCreatedEvent))]
+internal sealed partial class WebhookPayloadJsonContext : JsonSerializerContext { }
 ```
 
 ### 2. Inbound Webhook Reception in ASP.NET Core
@@ -371,30 +395,36 @@ builder.Services.AddWebhookReceiver(options =>
     options.RoutePath = "/api/webhooks/incoming";
     options.SecretKeys =
     [
-        "whsec_active_production_key_2026_q3", // Current production secret
-        "whsec_next_rotation_key_2026_q4"     // Next rotation secret
+        builder.Configuration["Webhooks:CurrentSecret"]!, // Current production secret
+        builder.Configuration["Webhooks:NextSecret"]!     // Next rotation secret
     ];
 });
 ```
 
 `WebhookValidator` verifies signatures against each active key in constant time. When all publishers migrate, remove the retired key from `SecretKeys`.
 
-### 5. Dual-Protocol Header Compatibility
+### 5. Triple-Protocol Header Compatibility
 
-Interoperate seamlessly with proprietary systems or standard SaaS platforms. The library exposes three protocol enums:
+Interoperate with internal domain services, StandardWebhooks consumers, or the `WebhookProtocol.Dgii` electronic invoicing webhook protocol (`WebhookHeaders.DgiiSignature` / `WebhookHeaders.DgiiTimestamp`). The library exposes three protocol enums:
 
-- **`WebhookSenderProtocol`** — Use when configuring outbound dispatch (`WebhookSenderOptions.Protocol`). Values: `EricksonLopez` (default), `Standard`.
-- **`WebhookReceiverProtocol`** — Use when configuring inbound validation (`WebhookReceiverOptions.Protocol`). Values: `AutoDetect` (default), `EricksonLopez`, `Standard`.
-- **`WebhookProtocol`** — Unified enum used internally when a single type must represent both directions (e.g., in `WebhookSigner` overloads and header resolution). Values: `EricksonLopez`, `Standard`, `AutoDetect` (receiver-only).
+- **`WebhookSenderProtocol`** — Configures outbound dispatch (`WebhookSenderOptions.Protocol`). Values: `EricksonLopez` (default), `Standard`, `Dgii`.
+- **`WebhookReceiverProtocol`** — Configures inbound validation (`WebhookReceiverOptions.Protocol`). Values: `AutoDetect` (default), `EricksonLopez`, `Standard`, `Dgii`.
+- **`WebhookProtocol`** — Unified enum used in `WebhookSigner` overloads and header resolution. Values: `EricksonLopez`, `Standard`, `AutoDetect` (receiver-only), `Dgii`.
 
 ```csharp
-// Outbound: Emit StandardWebhooks headers (webhook-signature, webhook-timestamp, webhook-id)
+// Outbound StandardWebhooks: Emits webhook-signature (v1,<base64>), webhook-timestamp, webhook-id, webhook-event
 builder.Services.AddWebhooks(options =>
 {
     options.Protocol = WebhookSenderProtocol.Standard;
 });
 
-// Inbound: Auto-detect headers (supports both X-Webhook-* and webhook-*)
+// Outbound DGII Fiscal Protocol: Emits X-FE-Signature (<hex>) and X-FE-Timestamp
+builder.Services.AddWebhooks(options =>
+{
+    options.Protocol = WebhookSenderProtocol.Dgii;
+});
+
+// Inbound: Auto-detect headers across X-Webhook-*, webhook-*, and X-FE-*
 builder.Services.AddWebhookReceiver(options =>
 {
     options.Protocol = WebhookReceiverProtocol.AutoDetect; // Default behavior
@@ -419,6 +449,49 @@ int totalDeadLetters = sink!.Count;
 foreach (var (targetUrl, payload, lastResult) in sink.GetSnapshot())
 {
     Console.WriteLine($"[DLQ] {payload.EventType} -> {targetUrl} | HTTP {lastResult.StatusCode} | Attempts: {lastResult.Attempts}");
+}
+```
+
+### 7. Payment & Messaging Gateway Signature Schemes
+
+Verify inbound callbacks from external payment processors and messaging platforms using provider-pinned cryptographic schemes in `EricksonLopez.Webhooks.PaymentGateways`:
+
+- **`StripeWebhookSignatureScheme`** (`"Stripe"`): `Stripe-Signature` (`t=<unix>,v1=<hex>`) HMAC-SHA256 with clock-skew enforcement.
+- **`CardNetWebhookSignatureScheme`** (`"CardNet"`): `X-CardNet-Signature` + `X-CardNet-Timestamp` HMAC-SHA256.
+- **`AzulWebhookSignatureScheme`** (`"Azul"`): `X-Azul-Signature` + `X-Azul-Timestamp` HMAC-SHA256.
+- **`PayPalWebhookSignatureScheme`** (`"PayPal"`): `PAYPAL-TRANSMISSION-ID`, `PAYPAL-TRANSMISSION-TIME`, `PAYPAL-TRANSMISSION-SIG`, `PAYPAL-AUTH-ALGO` (`SHA256withRSA` pinned) over `${transmissionId}|${transmissionTime}|${webhookId}|${crc32Decimal}`.
+- **`BinancePayWebhookSignatureScheme`** (`"BinancePay"`): `BinancePay-Timestamp`, `BinancePay-Nonce`, `BinancePay-Signature` RSA-SHA256 PKCS#1 v1.5 over `${timestamp}\n${nonce}\n${body}\n`.
+- **`MetaWhatsAppWebhookSignatureScheme`** (`"MetaWhatsApp"`): `X-Hub-Signature-256` (`sha256=<hex>`) raw payload HMAC-SHA256.
+
+```csharp
+using System.Collections.Generic;
+using EricksonLopez.Webhooks.PaymentGateways;
+using Microsoft.Extensions.DependencyInjection;
+
+// Register all 6 built-in provider-pinned schemes + ITimestampedWebhookVerifier
+builder.Services.AddPaymentGatewayWebhookSchemes();
+
+// Resolve schemes by ProviderName (e.g., "Stripe", "CardNet", "Azul", "PayPal", "BinancePay", "MetaWhatsApp")
+public sealed class PaymentCallbackVerifier(IEnumerable<IWebhookSignatureScheme> schemes)
+{
+    public async ValueTask<bool> VerifyStripeAsync(
+        ReadOnlyMemory<byte> rawBody,
+        IReadOnlyDictionary<string, string> headers,
+        string endpointSecret,
+        CancellationToken ct)
+    {
+        foreach (var scheme in schemes)
+        {
+            if (scheme.ProviderName == "Stripe")
+            {
+                var context = new WebhookVerificationContext(rawBody, headers, endpointSecret);
+                var result = await scheme.VerifyAsync(context, ct);
+                return result.IsSuccess;
+            }
+        }
+
+        return false;
+    }
 }
 ```
 
@@ -495,8 +568,9 @@ builder.Services.AddRedisWebhookReplayDetector(TimeSpan.FromMinutes(10));
 builder.Services.AddWebhookReceiver(options =>
 {
     options.RoutePath = "/api/v1/inbound";
-    options.SecretKey = "whsec_cluster_secret";
+    options.SecretKey = builder.Configuration["Webhooks:PrimarySecret"]!;
     options.TimestampTolerance = TimeSpan.FromMinutes(5);
+    options.TenantId = "tenant-prod-01";
 });
 ```
 
@@ -523,20 +597,10 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.Webhooks;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
-public sealed class DurablePostgresDeadLetterSink : IWebhookDeadLetterSink
-{
-    public async Task EnqueueAsync(
-        Uri targetUrl,
-        WebhookPayload payload,
-        WebhookDeliveryResult lastResult,
-        CancellationToken cancellationToken = default)
-    {
-        // Insert into dead_letter_webhooks table for operator inspection and manual replay
-        await Task.CompletedTask;
-    }
-}
+var builder = WebApplication.CreateBuilder(args);
 
 // In DI registration — register your custom sink BEFORE AddWebhooks():
 // AddWebhooks() uses TryAddSingleton<IWebhookDeadLetterSink, NoOpWebhookDeadLetterSink>,
@@ -547,6 +611,19 @@ builder.Services.AddWebhooks();
 // NOTE: If no IWebhookDeadLetterSink is registered before AddWebhooks(), the default
 // NoOpWebhookDeadLetterSink is used, which silently discards exhausted delivery failures.
 // In production environments, always register a durable sink to prevent silent data loss.
+
+public sealed class DurablePostgresDeadLetterSink : IWebhookDeadLetterSink
+{
+    public Task EnqueueAsync(
+        Uri targetUrl,
+        WebhookPayload payload,
+        WebhookDeliveryResult lastResult,
+        CancellationToken cancellationToken = default)
+    {
+        // Insert into dead_letter_webhooks table for operator inspection and manual replay
+        return Task.CompletedTask;
+    }
+}
 ```
 
 ### Use Case 6: Cancellation-Aware Background Dispatches
@@ -576,13 +653,15 @@ Configure outbound dispatch policies via `WebhookSenderOptions`:
 
 | Property | Type | Default | Description |
 |---|---|:---:|---|
-| `Timeout` | `TimeSpan` | `10s` | HTTP request timeout applied to each individual delivery attempt. |
+| `Timeout` / `AttemptTimeout` | `TimeSpan` | `10s` | HTTP request timeout applied to each individual delivery attempt (`Timeout` is a compatibility alias for `AttemptTimeout`). |
+| `TotalTimeout` | `TimeSpan?` | `null` | Optional cumulative wall-clock timeout ceiling across all Polly retry attempts and backoff delays. |
 | `MaxPayloadSizeBytes` | `int` | `10 MB` | Maximum allowable request payload size in bytes to prevent denial of service (OOM). |
 | `EnableSsrfProtection` | `bool` | `true` | Enables strict SSRF protection and socket-level private IP blocking. |
-| `AllowPrivateNetworks` | `bool` | `false` | Permits connections to private network addresses (loopback, RFC 1918) when true. Shorthand for `SsrfProtection.AllowPrivateNetworks`. |
+| `AllowPrivateNetworks` | `bool` | `false` | Permits loopback (`127.0.0.0/8`), RFC 1918, and CGNAT (`100.64.0.0/10`) subnets when `true`. Cloud metadata and link-local ranges (`169.254.0.0/16`, `fe80::/10`) remain **unconditionally blocked**. |
 | `DangerousAllowInsecureHttp` | `bool` | `false` | Explicit flag to allow insecure HTTP (non-TLS) connections. |
-| `Protocol` | `WebhookSenderProtocol` | `EricksonLopez` | Outbound header convention (`EricksonLopez` or `Standard`). |
-| `SsrfProtection` | `SsrfProtectionOptions` | *(see props)* | Granular SSRF protection configuration (`RequireHttps`, `AllowPrivateNetworks`, and other advanced options from `EricksonLopez.Security.Network`). |
+| `PropagateTraceContext` | `bool` | `true` | Controls whether W3C distributed tracing headers (`traceparent`, `tracestate`) are propagated to external webhook endpoints. Set to `false` when delivering to untrusted external endpoints to prevent leaking internal trace metadata across trust boundaries. |
+| `Protocol` | `WebhookSenderProtocol` | `EricksonLopez` | Outbound header convention (`EricksonLopez`, `Standard`, or `Dgii`). |
+| `SsrfProtection` | `SsrfProtectionOptions` | `new()` | Granular SSRF protection configuration (`RequireHttps`, `AllowPrivateNetworks`, and advanced network defense options from `EricksonLopez.Security.Network`). |
 
 ### Receiver Configuration Options
 
@@ -590,15 +669,17 @@ Configure inbound validation policies via `WebhookReceiverOptions`:
 
 | Property | Type | Default | Description |
 |---|---|:---:|---|
-| `RoutePath` | `string` | `"/api/webhooks"` | Request path intercepted by the validation middleware. |
+| `RoutePath` | `string` | `"/api/webhooks"` | Request path intercepted by `WebhookReceiverMiddleware`. |
 | `SecretKey` | `string` | `string.Empty` | Primary HMAC-SHA256 signing secret key. |
-| `SecretKeys` | `ImmutableList<string>` | `[]` | Multi-key rotation collection for zero-downtime secret lifecycles. |
+| `SecretKeys` | `ImmutableList<string>` | `[]` | Multi-key rotation collection evaluated in constant time per key (append via `AddSecret(string)`). |
 | `TimestampTolerance` | `TimeSpan` | `5m` | Maximum allowable clock skew between sender and receiver before rejection. |
 | `MaxPayloadSizeBytes` | `int` | `10 MB` | Maximum allowable request body size in bytes before rejecting with HTTP 413. |
-| `ValidatePostOnly` | `bool` | `false` | When `true`, intercepts only HTTP POST requests; when `false` (default), all HTTP methods are validated at matching paths **except** OPTIONS, GET, and HEAD which are always passed through unchanged. |
-| `Protocol` | `WebhookReceiverProtocol` | `AutoDetect` | Inbound header convention (`AutoDetect`, `EricksonLopez`, or `Standard`). |
+| `Protocol` | `WebhookReceiverProtocol` | `AutoDetect` | Inbound header convention (`AutoDetect`, `EricksonLopez`, `Standard`, or `Dgii`). |
+| `ValidatePostOnly` | `bool` | `false` | When `true`, validates only HTTP `POST` requests at `RoutePath` and passes other HTTP methods through; when `false` (default), validates all non-safe HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`), while `OPTIONS`, `GET`, and `HEAD` always pass through unchanged. |
+| `RequireDeliveryId` | `bool` | `false` | When `true`, rejects requests lacking an explicit delivery ID header (`X-Webhook-Delivery-Id` or `webhook-id`) with `WebhookValidator.MissingDeliveryId` (HTTP 401). When `false`, synthesizes a deterministic anti-replay key if `IWebhookReplayDetector` is registered. |
+| `TenantId` | `string?` | `null` | Optional tenant identifier used to partition inbound anti-replay keys across multi-tenant clusters. |
 
-> **Note on `ValidatePostOnly`:** The default `false` means that PATCH, PUT, DELETE, and other non-safe HTTP methods sent to `RoutePath` are also subject to signature validation. Set `ValidatePostOnly = true` if your webhook endpoint exclusively accepts POST requests. OPTIONS, GET, and HEAD are **always** bypassed regardless of this setting.
+> **Note on `ValidatePostOnly`:** The default `false` validates `POST`, `PATCH`, `PUT`, `DELETE`, and any other non-safe HTTP method matching `RoutePath`. Set `ValidatePostOnly = true` if your webhook endpoint exclusively validates `POST` requests. Safe preflight/discovery methods (`OPTIONS`, `GET`, `HEAD`) are **always** bypassed regardless of this setting.
 
 ### ASP.NET Core & Minimal APIs Integration
 
@@ -613,18 +694,20 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddWebhookReceiver(options =>
 {
     options.RoutePath = "/api/v1/webhooks";
-    options.SecretKey = "whsec_super_secret_key";
+    options.SecretKey = builder.Configuration["Webhooks:PrimarySecret"]!;
     options.MaxPayloadSizeBytes = 5 * 1024 * 1024;
+    options.RequireDeliveryId = true;
 });
 
 var app = builder.Build();
 
+// Option A: Global path-matching middleware
 app.UseWebhookReceiver();
+app.MapPost("/api/v1/webhooks", () => Results.Ok());
 
-app.MapPost("/api/v1/webhooks", (HttpContext context) =>
-{
-    return Results.Ok();
-});
+// Option B: Declarative Minimal API endpoint filter on any route or route group
+app.MapPost("/callbacks/orders", () => Results.Ok())
+   .RequireWebhookSignature();
 
 app.Run();
 ```
@@ -674,7 +757,7 @@ All delivery and validation events emit zero-allocation compile-time `[LoggerMes
 
 ### Enterprise Resilience with Polly v8
 
-Per [ADR-011](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-011-standard-resilience-handler-delegation.md), `EricksonLopez.Webhooks` leverages Microsoft's official `Microsoft.Extensions.Http.Resilience` package (Polly v8) inside `AddWebhooks()`, with automatic retry policies for HTTP 5xx, 408, 429, and network timeouts.
+Per [ADR-011](https://github.com/ericksonlopezf/dotnet-webhooks/blob/main/docs/adr/adr-011-standard-resilience-handler-delegation.md), `EricksonLopez.Webhooks` leverages Microsoft's official `Microsoft.Extensions.Http.Resilience` package (Polly v8) inside `AddWebhooks()`, partitioning resilience pipelines by destination authority (`SelectPipelineByAuthority()`) with automatic exponential backoff, `Retry-After` header honoring, and isolated per-host circuit breakers for HTTP 5xx, 408, 429, and network timeouts.
 
 ---
 
@@ -702,7 +785,7 @@ public sealed class WebhookTimestampTests
         var fakeTime = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var options = Options.Create(new WebhookReceiverOptions
         {
-            SecretKey = "whsec_test_secret",
+            SecretKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             TimestampTolerance = TimeSpan.FromMinutes(5)
         });
 
@@ -739,7 +822,7 @@ public async Task SendAsync_WhenHttpErrorOccurs_EnqueuesInDeadLetterSink()
 
     var message = new WebhookMessage(
         targetUrl: new Uri("https://httpbin.org/status/500"),
-        secretKey: "whsec_test_secret",
+        secretKey: Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
         eventType: "order.failed",
         eventId: "evt-test-1",
         payloadString: "{}");
@@ -775,8 +858,8 @@ The test suite enforces rigorous mutation testing standards with zero exclusion 
 
 ### Benchmark Environment
 
-> **Environment:** .NET 10.0.10, X64 RyuJIT AVX-512, BenchmarkDotNet v0.14.0  
-> **Source Project:** `benchmarks/EricksonLopez.Webhooks.Benchmarks`
+> **Environment:** 12th Gen Intel Core i7-12700K 3.60GHz, .NET 10.0.14 X64 RyuJIT x86-64-v3, BenchmarkDotNet v0.15.8  
+> **Source Project:** `benchmarks/EricksonLopez.Webhooks.Benchmarks` · **Baseline:** `benchmarks/results/baseline.json`
 
 ### Allocation Budgets & Micro-Benchmarks
 
@@ -785,13 +868,14 @@ Run the automated micro-benchmark harness:
 dotnet run -c Release --project benchmarks/EricksonLopez.Webhooks.Benchmarks
 ```
 
-| Method | Mean | Error | StdDev | Allocated | Allocation Budget |
-|---|---:|---:|---:|---:|:---:|
-| `ComputeSignature_SmallPayload` | 1.12 µs | 0.02 µs | 0.01 µs | ~120 B | Managed buffers & hex string |
-| `ComputeSignature_MediumPayload` | 2.45 µs | 0.04 µs | 0.03 µs | ~280 B | Managed buffers & hex string |
-| `VerifySignature_ConstantTime` | 1.18 µs | 0.01 µs | 0.01 µs | ~120 B | **0 B comparison overhead** |
-| `DeadLetterSink_EnqueueAsync` | 45.2 ns | 0.8 ns | 0.7 ns | **0 B** | **Zero GC pressure (steady-state, pre-allocated queue capacity)** |
-| `WebhookSender_SendAsync_Success` | 2.14 µs | 0.03 µs | 0.02 µs | **0 B** | **Zero logging / OTel boxing** |
+| Method | Mean | Allocated | Allocation Budget |
+|---|---:|---:|:---:|
+| `DeadLetterSink_EnqueueAsync` (`EnqueueAsync`) | 36.86 ns | **0 B** | **Zero GC pressure (steady-state, pre-allocated queue capacity)** |
+| `VerifySignature_Span_ZeroAlloc` | 1,124.27 ns | **0 B** | **0 B zero-allocation span verification** |
+| `VerifySignature_ConstantTime` | 1,069.12 ns | 88 B | String-based verification with **0 B** `FixedTimeEquals` comparison overhead |
+| `ComputeSignature_SmallPayload` | 1,044.42 ns | 816 B | Managed buffers & returned signature string |
+| `ComputeSignature_MediumPayload` | 3,129.11 ns | 3,272 B | Managed buffers & returned signature string |
+| `WebhookSender_SendAsync_Success` (`SendAsync_Success`) | 2,212.80 ns | 2,064 B | Outbound HTTP pipeline, signing, and telemetry envelope |
 
 - **Zero-Allocation Logging**: Compile-time source generators (`[LoggerMessage]`) ensure structured log events allocate 0 heap bytes.
 - **Zero-Allocation Observability**: When OpenTelemetry listeners are detached, `ActivitySource` returns `null` without allocating memory.
@@ -803,38 +887,55 @@ dotnet run -c Release --project benchmarks/EricksonLopez.Webhooks.Benchmarks
 
 ### Target Frameworks & Native AOT Support
 
-| Package | .NET 8.0 LTS | .NET 9.0 STS | .NET 10.0 LTS | Native AOT | Trimmable | Reflection-Free |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| `EricksonLopez.Webhooks` | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Compatible | ✅ Certified | ✅ 100% |
-| `EricksonLopez.Webhooks.AspNetCore` | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Compatible | ✅ Certified | ✅ 100% |
-| `EricksonLopez.Webhooks.Redis` | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Compatible | ✅ Certified | ✅ 100% |
+| Package | Target Framework | .NET 10.0 LTS | Native AOT | Trimmable | Reflection-Free |
+|---|:---:|:---:|:---:|:---:|:---:|
+| `EricksonLopez.Webhooks` | `net10.0` | ✅ Supported | ✅ Compatible | ✅ Certified | ✅ 100% |
+| `EricksonLopez.Webhooks.AspNetCore` | `net10.0` | ✅ Supported | ✅ Compatible | ✅ Certified | ✅ 100% |
+| `EricksonLopez.Webhooks.Redis` | `net10.0` | ✅ Supported | ✅ Compatible | ✅ Certified | ✅ 100% |
+| `EricksonLopez.Webhooks.PaymentGateways` | `net10.0` | ✅ Supported | ✅ Compatible | ✅ Certified | ✅ 100% |
 
-### Dual-Protocol Header Mapping
+### Triple-Protocol Header Mapping
 
-| Semantic Concept | EricksonLopez Protocol | StandardWebhooks Specification |
-|---|---|---|
-| **Cryptographic Signature** | `X-Webhook-Signature` | `webhook-signature` |
-| **UNIX Timestamp (Seconds)** | `X-Webhook-Timestamp` | `webhook-timestamp` |
-| **Delivery / Message ID** | `X-Webhook-Delivery-Id` | `webhook-id` |
-| **Domain Event Type** | `X-Webhook-Event` | `webhook-event` |
+| Semantic Concept | EricksonLopez Protocol | StandardWebhooks Specification | DGII Fiscal Protocol (`Dgii`) |
+|---|---|---|---|
+| **Cryptographic Signature** | `X-Webhook-Signature` (`v1=<hex>`) | `webhook-signature` (`v1,<base64>`) | `X-FE-Signature` (`<hex>`) |
+| **UNIX Timestamp (Seconds)** | `X-Webhook-Timestamp` | `webhook-timestamp` | `X-FE-Timestamp` |
+| **Delivery / Message ID** | `X-Webhook-Delivery-Id` | `webhook-id` | `—` *(not specified)* |
+| **Domain Event Type** | `X-Webhook-Event` | `webhook-event` | `—` *(not specified)* |
 
 ### Inbound Security Error Mapping
 
-When `WebhookReceiverMiddleware` rejects an unauthorized or invalid webhook, it short-circuits the pipeline with `HTTP 401 Unauthorized` or `HTTP 413 Payload Too Large` and `Content-Type: application/json`:
+When `WebhookReceiverMiddleware` or `WebhookEndpointFilter` rejects an unauthorized, misconfigured, or oversized webhook, it short-circuits the pipeline with `HTTP 401 Unauthorized`, `HTTP 413 Payload Too Large`, `HTTP 500 Internal Server Error`, or `HTTP 503 Service Unavailable` and `Content-Type: application/json`:
 
 | Error Code | HTTP Status | Root Cause |
 |---|:---:|---|
-| `WebhookValidator.UnconfiguredSecret` | `401 Unauthorized` | Server has no active secret keys configured in `SecretKeys` or `SecretKey`. |
+| `WebhookValidator.UnconfiguredSecret` | `500 Internal Server Error` | Server has no active secret keys configured in `SecretKeys` or `SecretKey` (returned as `WebhookReceiver.InternalError`). |
+| `WebhookValidator.ReplayStoreUnavailable` | `503 Service Unavailable` | Distributed `IWebhookReplayDetector` outage detected; middleware fails closed (returned as `WebhookReceiver.ServiceUnavailable`). |
 | `WebhookValidator.MissingSignature` | `401 Unauthorized` | Incoming request lacks the required signature header for the active protocol. |
+| `WebhookValidator.MissingDeliveryId` | `401 Unauthorized` | `RequireDeliveryId` is `true` and the incoming request lacks a delivery ID header. |
 | `WebhookValidator.InvalidTimestamp` | `401 Unauthorized` | Timestamp header is absent or cannot be parsed as a 64-bit integer. |
 | `WebhookValidator.TimestampExpired` | `401 Unauthorized` | Request timestamp deviates beyond `TimestampTolerance` (anti-replay defense). |
 | `WebhookValidator.InvalidSignature` | `401 Unauthorized` | HMAC-SHA256 signature verification failed against all active secret keys. |
-| `WebhookValidator.ReplayDetected` | `401 Unauthorized` | Nonce / Message ID was previously observed and rejected by `IWebhookReplayDetector`. |
+| `WebhookValidator.ReplayDetected` | `401 Unauthorized` | Nonce / Message ID (or synthetic key) was previously observed and rejected by `IWebhookReplayDetector`. |
 | `WebhookValidator.PayloadTooLarge` | `413 Payload Too Large` | Incoming request body exceeds `MaxPayloadSizeBytes`. |
+
+> **Target Framework & Lifecycle Policy**: Pure `.NET 10` (`net10.0` Modern LTS) runtime floor with zero legacy polyfills and 100% Native AOT & trimming compliance across all four packages.
 
 ---
 
 ## 🏛️ Architecture & Design Principles
+
+### Distributed Systems Invariants & Guarantees
+
+`EricksonLopez.Webhooks` is designed around explicit distributed systems invariants rather than ad-hoc features:
+
+| Dimension | Outbound Dispatch (`IWebhookSender`) | Inbound Verification (`ITimestampedWebhookVerifier` / `IWebhookValidator`) |
+|---|---|---|
+| **Preconditions** | Absolute HTTPS URI (unless `DangerousAllowInsecureHttp = true`), non-empty `EventId` idempotency key, payload `<= MaxPayloadSizeBytes`. | Non-empty active secret key(s), request body `<= MaxPayloadSizeBytes`, valid protocol signature and timestamp headers. |
+| **Consistency Boundary** | **`at-least-once`** HTTP dispatch across Polly retry attempts; consumer-side deduplication using `EventId` is required for end-to-end idempotency, and durable scheduling requires pairing with an Outbox. | Single-node (`InMemoryWebhookReplayDetector`) or Redis cluster atomic check-and-set (`SET NX PX` via `RedisWebhookReplayDetector`) within the active retention window. |
+| **Failure Model** | Transient `5xx`, `408`, `429`, and network timeouts retry per authority-partitioned pipeline with fresh per-attempt timestamps (`WebhookSigningHandler`); terminal failures escalate to `IWebhookDeadLetterSink` (credentials/query stripped) and return `Result<WebhookDeliveryResult>.Failure`; SSRF blocks fail fast without DLQ escalation. | Forged signatures, expired timestamps, and replays fail closed (`401`); oversized bodies fail with `413`; replay-store outages fail closed (`503`); downstream `5xx`/exceptions trigger best-effort replay key rollback so legitimate provider retries succeed. |
+| **Temporal & Lease Semantics** | Per-attempt `AttemptTimeout` (default `10s`) and cumulative `TotalTimeout` bound execution; `Retry-After` headers are honored up to 5m; retry timestamps come from `TimeProvider`. | Clock skew enforced symmetrically against `TimeProvider` (default `300s`); replay retention defaults to `>= 2 * TimestampTolerance` (`10m`) so nonces cannot expire while timestamps are still valid. |
+| **Safety vs. Liveness** | Socket-level `ConnectCallback` unconditionally prioritizes safety (blocking private/IMDS ranges); authority-partitioned circuit breakers (`SelectPipelineByAuthority()`) preserve liveness across independent subscribers. | Constant-time `CryptographicOperations.FixedTimeEquals` and fail-closed replay locks guarantee safety; multi-secret rotation (`SecretKeys`) and non-destructive `EnableBuffering()` preserve liveness. |
 
 ### Outbound & Inbound Pipeline Architecture
 
@@ -842,44 +943,44 @@ When `WebhookReceiverMiddleware` rejects an unauthorized or invalid webhook, it 
 flowchart TD
     subgraph HttpClientLayer["HttpClient + Polly Resilience Layer"]
         G["HTTP POST Dispatch"] --> H{"HTTP Response Status"}
-        H -->|5xx / 408 / 429 / Timeout| J{"Polly Retries Remaining?"}
-        J -->|Yes — Polly Backoff Elapsed| G
-        J -->|No — All Retries Exhausted| Gfail["Propagate Terminal Failure to Sender"]
-        H -->|2xx Success| Gsuccess["Propagate Success to Sender"]
+        H -->|"5xx / 408 / 429 / Timeout"| J{"Polly Retries Remaining?"}
+        J -->|"Yes — Polly Backoff Elapsed"| G
+        J -->|"No — All Retries Exhausted"| Gfail["Propagate Terminal Failure to Sender"]
+        H -->|"2xx Success"| Gsuccess["Propagate Success to Sender"]
     end
 
     subgraph Outbound["Outbound Pipeline (EricksonLopez.Webhooks) — Single Attempt Dispatcher"]
-        A["Domain Service / Outbox Worker"] --> B["IWebhookSender.SendAsync"]
-        B --> C["Target URL Validation & SSRF Preflight (SafeDnsResolver)"]
+        A["Domain Service / Outbox Worker"] --> B["IWebhookSender.SendAsync()"]
+        B --> C["Target URL Validation and SSRF Preflight (SafeDnsResolver)"]
         C --> D["Payload Size Validation"]
-        D --> E["WebhookSigner.ComputeSignature (HMAC-SHA256)"]
+        D --> E["WebhookSigner.ComputeSignature() (HMAC-SHA256)"]
         E --> F["SafeSocketsHttpHandler (Socket-Level IP Validation via ConnectCallback)"]
         F --> G
         Gsuccess --> I["Return Result.Success(DeliveryResult)"]
-        Gfail --> K["IWebhookDeadLetterSink.EnqueueAsync"]
-        H -->|4xx Client Error / SSRF Blocked| K
+        Gfail --> K["IWebhookDeadLetterSink.EnqueueAsync()"]
+        H -->|"4xx Client Error / SSRF Blocked"| K
         K --> L["Return Result.Failure(WebhookErrors.DeliveryFailed)"]
     end
 
     subgraph Inbound["Inbound Pipeline (EricksonLopez.Webhooks.AspNetCore)"]
         M["External HTTP Client / SaaS Provider"] --> N["WebhookReceiverMiddleware"]
         N --> Bypass{"OPTIONS / GET / HEAD?"}
-        Bypass -->|Yes — Always Bypassed| P["Forward to Next Middleware"]
-        Bypass -->|No| PathCheck{"Path Matches RoutePath?"}
-        PathCheck -->|No| P
-        PathCheck -->|Yes| PostCheck{"ValidatePostOnly=true & Not POST?"}
-        PostCheck -->|Yes — Skip Validation| P
-        PostCheck -->|No — Validate| Q["WebhookValidator.ValidateRequestAsync"]
+        Bypass -->|"Yes — Always Bypassed"| P["Forward to Next Middleware"]
+        Bypass -->|"No"| PathCheck{"Path Matches RoutePath?"}
+        PathCheck -->|"No"| P
+        PathCheck -->|"Yes"| PostCheck{"ValidatePostOnly=true and Not POST?"}
+        PostCheck -->|"Yes — Skip Validation"| P
+        PostCheck -->|"No — Validate"| Q["WebhookValidator.ValidateRequestAsync()"]
         Q --> R{"Header Protocol Resolution"}
-        R -->|Missing Header| S["Return HTTP 401 (MissingSignature/Timestamp)"]
-        R -->|Present| T{"Clock Skew <= TimestampTolerance?"}
-        T -->|Exceeded| U["Return HTTP 401 (TimestampExpired)"]
-        T -->|Valid| X["request.EnableBuffering() & Read Body"]
+        R -->|"Missing Header"| S["Return HTTP 401 (MissingSignature/Timestamp)"]
+        R -->|"Present"| T{"Clock Skew <= TimestampTolerance?"}
+        T -->|"Exceeded"| U["Return HTTP 401 (TimestampExpired)"]
+        T -->|"Valid"| X["request.EnableBuffering() and Read Body"]
         X --> Y{"FixedTimeEquals HMAC matches any SecretKey?"}
-        Y -->|No| Z["Return HTTP 401 (InvalidSignature)"]
-        Y -->|Yes| V{"IWebhookReplayDetector Replay Check"}
-        V -->|Replay Found| W["Return HTTP 401 (ReplayDetected)"]
-        V -->|New Nonce / Recorded| AA["Reset request.Body.Position = 0"]
+        Y -->|"No"| Z["Return HTTP 401 (InvalidSignature)"]
+        Y -->|"Yes"| V{"IWebhookReplayDetector Replay Check"}
+        V -->|"Replay Found"| W["Return HTTP 401 (ReplayDetected)"]
+        V -->|"New Nonce / Recorded"| AA["Reset request.Body.Position = 0"]
         AA --> AB["Execute Downstream Endpoint / Minimal API"]
     end
 ```
@@ -887,7 +988,7 @@ flowchart TD
 ### Outbound Delivery State Machine
 
 ```mermaid
-stateDiagram-v8
+stateDiagram-v2
     [*] --> ValidatingMessage: SendAsync() Called
     ValidatingMessage --> SSRFPreflight: Target URL Validated
     SSRFPreflight --> SigningPayload: Safe DNS / Allowed IP
@@ -1004,7 +1105,7 @@ bool isValid = await WebhookSigner.VerifySignatureAsync(
       AllowPrivateNetworks = true
   });
   ```
-  > **Note:** Never enable `AllowPrivateNetworks = true` in production environments. This bypasses SSRF protection and must only be used in controlled development or testing contexts.
+  > **Note:** Never enable `AllowPrivateNetworks = true` in production internet-facing webhook dispatchers. Even when `AllowPrivateNetworks = true` is set for controlled VPC or local testing environments, cloud instance metadata and link-local ranges (`169.254.0.0/16` and `fe80::/10`) remain **unconditionally blocked**.
 
 ---
 
@@ -1029,7 +1130,7 @@ bool isValid = await WebhookSigner.VerifySignatureAsync(
 Contributions are welcome! To set up your local development environment:
 
 ### Prerequisites
-- [.NET 8.0 SDK, .NET 9.0 SDK, and .NET 10.0 SDK](https://dotnet.microsoft.com/download)
+- [.NET 10.0 LTS SDK](https://dotnet.microsoft.com/download)
 - Git
 
 ### Build & Verification Commands
@@ -1038,7 +1139,7 @@ Contributions are welcome! To set up your local development environment:
 git clone https://github.com/ericksonlopezf/dotnet-webhooks.git
 cd dotnet-webhooks
 
-# 2. Restore and compile solution across all frameworks
+# 2. Restore and compile solution (.NET 10.0 LTS)
 dotnet build -c Release
 
 # 3. Execute all unit and architecture tests

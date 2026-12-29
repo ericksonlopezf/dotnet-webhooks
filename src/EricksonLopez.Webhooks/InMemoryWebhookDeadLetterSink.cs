@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace EricksonLopez.Webhooks;
@@ -19,7 +17,7 @@ public sealed class InMemoryWebhookDeadLetterSink : IWebhookDeadLetterSink
 {
     private readonly Queue<(Uri TargetUrl, WebhookPayload Payload, WebhookDeliveryResult LastResult)> _queue;
     private readonly int _maxCapacity;
-    private readonly object _syncRoot = new();
+    private readonly Lock _syncRoot = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="InMemoryWebhookDeadLetterSink"/> class with a default maximum capacity of 1,000 entries.
@@ -32,7 +30,7 @@ public sealed class InMemoryWebhookDeadLetterSink : IWebhookDeadLetterSink
     /// Initializes a new instance of the <see cref="InMemoryWebhookDeadLetterSink"/> class with the specified capacity limit.
     /// </summary>
     /// <param name="maxCapacity">The maximum number of dead-letter entries to retain before dropping the oldest.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCapacity"/> is less than or equal to zero</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCapacity"/> is less than or equal to zero.</exception>
     public InMemoryWebhookDeadLetterSink(int maxCapacity)
     {
         if (maxCapacity <= 0)
@@ -64,7 +62,8 @@ public sealed class InMemoryWebhookDeadLetterSink : IWebhookDeadLetterSink
     public int MaxCapacity => _maxCapacity;
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentNullException"><paramref name="targetUrl"/> or <paramref name="payload"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="targetUrl"/>, <paramref name="payload"/>, or <paramref name="lastResult"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException">The operation was canceled via <paramref name="cancellationToken"/>.</exception>
     public Task EnqueueAsync(
         Uri targetUrl,
         WebhookPayload payload,
@@ -73,6 +72,8 @@ public sealed class InMemoryWebhookDeadLetterSink : IWebhookDeadLetterSink
     {
         ArgumentNullException.ThrowIfNull(targetUrl);
         ArgumentNullException.ThrowIfNull(payload);
+        ArgumentNullException.ThrowIfNull(lastResult);
+        cancellationToken.ThrowIfCancellationRequested();
 
         lock (_syncRoot)
         {

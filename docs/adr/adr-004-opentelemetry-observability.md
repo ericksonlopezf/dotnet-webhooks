@@ -28,7 +28,7 @@ We formally integrate built-in OpenTelemetry instrumentation directly into `Eric
 ## Consequences
 
 ### Positive
-- Enterprise-grade visibility across Datadog, Prometheus, Grafana, and OpenTelemetry collectors without bespoke wrappers.
+- Native visibility across Datadog, Prometheus, Grafana, and OpenTelemetry collectors without custom wrappers.
 - Zero external package dependencies beyond the standard .NET runtime.
 - 100% Native AOT and trimming compliant.
 

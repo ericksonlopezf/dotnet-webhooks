@@ -2,6 +2,7 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -16,12 +17,13 @@ namespace EricksonLopez.Webhooks;
 /// </summary>
 /// <remarks>
 /// All verification routines perform constant-time comparisons to mitigate timing attacks.
-/// Memory-sensitive cryptographic keys are wiped after hashing.
+/// Memory-sensitive cryptographic keys and pooled payload buffers are wiped after hashing.
 /// </remarks>
 public static class WebhookSigner
 {
     private const string EricksonLopezSignaturePrefix = "v1=";
     private const string StandardSignaturePrefix = "v1,";
+    private const string LowerHexAlphabet = "0123456789abcdef";
 
     private static readonly AsyncLocal<Action<IncrementalHash>?> _hashCreatedHook = new();
     internal static Action<IncrementalHash>? OnHashCreated
@@ -62,6 +64,56 @@ public static class WebhookSigner
         ComputeSignature(secretKey, timestampSeconds, payload, WebhookSenderProtocol.EricksonLopez, null);
 
     /// <summary>
+    /// Computes the HMAC-SHA256 signature for a string payload using a <see cref="WebhookSecret"/>.
+    /// </summary>
+    /// <param name="secretKey">The shared secret key that generates the signature.</param>
+    /// <param name="timestampSeconds">The UNIX timestamp in seconds at which the signature was generated.</param>
+    /// <param name="payload">The UTF-8 string payload content to sign.</param>
+    /// <param name="protocol">The webhook protocol specification determining the signature format and canonicalization.</param>
+    /// <param name="webhookId">The unique message or delivery identifier. Required when <paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/>.</param>
+    /// <returns>The formatted signature string.</returns>
+    /// <exception cref="ArgumentException"><paramref name="secretKey"/> is empty or uninitialized.</exception>
+    public static string ComputeSignature(
+        WebhookSecret secretKey,
+        long timestampSeconds,
+        string payload,
+        WebhookSenderProtocol protocol = WebhookSenderProtocol.EricksonLopez,
+        string? webhookId = null)
+    {
+        if (secretKey.IsEmpty)
+        {
+            throw new ArgumentException("Secret key cannot be empty or uninitialized.", nameof(secretKey));
+        }
+
+        return ComputeSignature(secretKey.Value, timestampSeconds, payload, protocol, webhookId);
+    }
+
+    /// <summary>
+    /// Computes the HMAC-SHA256 signature for raw webhook payload bytes using a <see cref="WebhookSecret"/>.
+    /// </summary>
+    /// <param name="secretKey">The shared secret key that generates the signature.</param>
+    /// <param name="timestampSeconds">The UNIX timestamp in seconds at which the signature was generated.</param>
+    /// <param name="payloadBytes">The raw payload byte span to sign.</param>
+    /// <param name="protocol">The webhook protocol specification determining the signature format and canonicalization.</param>
+    /// <param name="webhookId">The unique message or delivery identifier. Required when <paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/>.</param>
+    /// <returns>The formatted signature string.</returns>
+    /// <exception cref="ArgumentException"><paramref name="secretKey"/> is empty or uninitialized.</exception>
+    public static string ComputeSignature(
+        WebhookSecret secretKey,
+        long timestampSeconds,
+        ReadOnlySpan<byte> payloadBytes,
+        WebhookSenderProtocol protocol = WebhookSenderProtocol.EricksonLopez,
+        string? webhookId = null)
+    {
+        if (secretKey.IsEmpty)
+        {
+            throw new ArgumentException("Secret key cannot be empty or uninitialized.", nameof(secretKey));
+        }
+
+        return ComputeSignature(secretKey.Value, timestampSeconds, payloadBytes, protocol, webhookId);
+    }
+
+    /// <summary>
     /// Computes the HMAC-SHA256 signature for a string payload according to the specified protocol.
     /// </summary>
     /// <param name="secretKey">The shared secret key that generates the signature.</param>
@@ -70,8 +122,9 @@ public static class WebhookSigner
     /// <param name="protocol">The webhook protocol specification determining the signature format and canonicalization.</param>
     /// <param name="webhookId">The unique message or delivery identifier. Required when <paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/>.</param>
     /// <returns>The formatted signature string.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="secretKey"/> or <paramref name="payload"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/> and <paramref name="webhookId"/> is <see langword="null"/>, empty, or consists only of white-space characters</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="secretKey"/> or <paramref name="payload"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocol"/> is not a defined <see cref="WebhookSenderProtocol"/> value.</exception>
+    /// <exception cref="ArgumentException"><paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/> and <paramref name="webhookId"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
     public static string ComputeSignature(
         string secretKey,
         long timestampSeconds,
@@ -81,21 +134,7 @@ public static class WebhookSigner
     {
         ArgumentNullException.ThrowIfNull(secretKey);
         ArgumentNullException.ThrowIfNull(payload);
-
-        var isStandard = protocol == WebhookSenderProtocol.Standard;
-        if (isStandard && string.IsNullOrWhiteSpace(webhookId))
-        {
-            throw new ArgumentException("StandardWebhooks protocol requires a non-empty webhookId (msg_id).", nameof(webhookId));
-        }
-
-        var prefix = isStandard
-            ? $"{webhookId}.{timestampSeconds}."
-            : $"{timestampSeconds}.";
-
-        using var hmac = CreateHmac(secretKey, prefix);
-        var payloadBytes = Encoding.UTF8.GetBytes(payload);
-        hmac.AppendData(payloadBytes);
-        return FormatSignature(hmac, isStandard);
+        return ComputeSignature(secretKey, timestampSeconds, Encoding.UTF8.GetBytes(payload).AsSpan(), protocol, webhookId);
     }
 
     /// <summary>
@@ -107,8 +146,9 @@ public static class WebhookSigner
     /// <param name="protocol">The webhook protocol specification determining the signature format and canonicalization.</param>
     /// <param name="webhookId">The unique message or delivery identifier. Required when <paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/>.</param>
     /// <returns>The formatted signature string.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="secretKey"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/> and <paramref name="webhookId"/> is <see langword="null"/>, empty, or consists only of white-space characters</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="secretKey"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocol"/> is not a defined <see cref="WebhookSenderProtocol"/> value.</exception>
+    /// <exception cref="ArgumentException"><paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/> and <paramref name="webhookId"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
     public static string ComputeSignature(
         string secretKey,
         long timestampSeconds,
@@ -117,6 +157,7 @@ public static class WebhookSigner
         string? webhookId = null)
     {
         ArgumentNullException.ThrowIfNull(secretKey);
+        ValidateSenderProtocol(protocol);
 
         var isStandard = protocol == WebhookSenderProtocol.Standard;
         if (isStandard && string.IsNullOrWhiteSpace(webhookId))
@@ -124,13 +165,9 @@ public static class WebhookSigner
             throw new ArgumentException("StandardWebhooks protocol requires a non-empty webhookId (msg_id).", nameof(webhookId));
         }
 
-        var prefix = isStandard
-            ? $"{webhookId}.{timestampSeconds}."
-            : $"{timestampSeconds}.";
-
-        using var hmac = CreateHmac(secretKey, prefix);
-        hmac.AppendData(payloadBytes);
-        return FormatSignature(hmac, isStandard);
+        Span<byte> hashBytes = stackalloc byte[32];
+        ComputeHmacDigestSpan(secretKey, timestampSeconds, payloadBytes, isStandard ? webhookId : null, hashBytes);
+        return FormatDigestToString(hashBytes, protocol);
     }
 
     /// <summary>
@@ -144,6 +181,54 @@ public static class WebhookSigner
     public static bool VerifySignature(string secretKey, long timestampSeconds, string payload, string receivedSignature) =>
         VerifySignature(secretKey, timestampSeconds, payload, receivedSignature, WebhookReceiverProtocol.AutoDetect, null);
 
+    /// <summary>
+    /// Verifies the signature of an incoming string payload using a <see cref="WebhookSecret"/> and constant-time comparison with auto-detected protocol.
+    /// </summary>
+    /// <param name="secretKey">The shared secret key to verify against the signature.</param>
+    /// <param name="timestampSeconds">The timestamp header value in seconds.</param>
+    /// <param name="payload">The raw string payload to verify.</param>
+    /// <param name="receivedSignature">The signature header value received from the request.</param>
+    /// <returns><see langword="true"/> if the signature is valid; otherwise, <see langword="false"/>.</returns>
+    public static bool VerifySignature(WebhookSecret secretKey, long timestampSeconds, string payload, string receivedSignature) =>
+        !secretKey.IsEmpty && VerifySignature(secretKey.Value, timestampSeconds, payload, receivedSignature, WebhookReceiverProtocol.AutoDetect, null);
+
+    /// <summary>
+    /// Verifies the signature of an incoming string payload using a <see cref="WebhookSecret"/> and constant-time comparison according to protocol rules.
+    /// </summary>
+    /// <param name="secretKey">The shared secret key to verify against the signature.</param>
+    /// <param name="timestampSeconds">The timestamp header value in seconds.</param>
+    /// <param name="payload">The raw string payload to verify.</param>
+    /// <param name="receivedSignature">The signature header value received from the request.</param>
+    /// <param name="protocol">The expected webhook protocol convention.</param>
+    /// <param name="webhookId">The unique message or delivery identifier, if available.</param>
+    /// <returns><see langword="true"/> if the signature is valid; otherwise, <see langword="false"/>.</returns>
+    public static bool VerifySignature(
+        WebhookSecret secretKey,
+        long timestampSeconds,
+        string payload,
+        string receivedSignature,
+        WebhookReceiverProtocol protocol,
+        string? webhookId = null) =>
+        !secretKey.IsEmpty && VerifySignature(secretKey.Value, timestampSeconds, payload, receivedSignature, protocol, webhookId);
+
+    /// <summary>
+    /// Verifies the signature of raw incoming webhook payload bytes using a <see cref="WebhookSecret"/> and constant-time comparison according to protocol rules.
+    /// </summary>
+    /// <param name="secretKey">The shared secret key to verify against the signature.</param>
+    /// <param name="timestampSeconds">The timestamp header value in seconds.</param>
+    /// <param name="payloadBytes">The raw request payload byte span.</param>
+    /// <param name="receivedSignature">The signature header value received from the request.</param>
+    /// <param name="protocol">The expected webhook protocol convention.</param>
+    /// <param name="webhookId">The unique message or delivery identifier, if available.</param>
+    /// <returns><see langword="true"/> if the signature is valid; otherwise, <see langword="false"/>.</returns>
+    public static bool VerifySignature(
+        WebhookSecret secretKey,
+        long timestampSeconds,
+        ReadOnlySpan<byte> payloadBytes,
+        string receivedSignature,
+        WebhookReceiverProtocol protocol,
+        string? webhookId = null) =>
+        !secretKey.IsEmpty && VerifySignature(secretKey.Value, timestampSeconds, payloadBytes, receivedSignature, protocol, webhookId);
 
     /// <summary>
     /// Verifies the signature of raw incoming webhook payload bytes using constant-time comparison according to protocol rules.
@@ -155,6 +240,7 @@ public static class WebhookSigner
     /// <param name="protocol">The expected webhook protocol convention.</param>
     /// <param name="webhookId">The unique message or delivery identifier, if available.</param>
     /// <returns><see langword="true"/> if the signature is valid; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocol"/> is not a defined <see cref="WebhookReceiverProtocol"/> value.</exception>
     public static bool VerifySignature(
         string secretKey,
         long timestampSeconds,
@@ -163,6 +249,8 @@ public static class WebhookSigner
         WebhookReceiverProtocol protocol,
         string? webhookId = null)
     {
+        ValidateReceiverProtocol(protocol);
+
         if (string.IsNullOrWhiteSpace(secretKey) || string.IsNullOrWhiteSpace(receivedSignature))
         {
             return false;
@@ -171,6 +259,7 @@ public static class WebhookSigner
         // StandardWebhooks allows space-separated signatures: "v1,signature1 v1,signature2"
         var signatureSpan = receivedSignature.AsSpan().Trim();
         var candidateCount = 0;
+        var overallMatched = false;
 
         while (!signatureSpan.IsEmpty)
         {
@@ -197,13 +286,10 @@ public static class WebhookSigner
                 return false;
             }
 
-            if (CheckCandidateSignature(secretKey, timestampSeconds, payloadBytes, candidate, protocol, webhookId))
-            {
-                return true;
-            }
+            overallMatched |= CheckCandidateSignatureZeroAlloc(secretKey, timestampSeconds, payloadBytes, candidate, protocol, webhookId);
         }
 
-        return false;
+        return overallMatched;
     }
 
     /// <summary>
@@ -216,6 +302,7 @@ public static class WebhookSigner
     /// <param name="protocol">The expected webhook protocol convention.</param>
     /// <param name="webhookId">The unique message or delivery identifier, if available.</param>
     /// <returns><see langword="true"/> if the signature is valid; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocol"/> is not a defined <see cref="WebhookReceiverProtocol"/> value.</exception>
     public static bool VerifySignature(
         string secretKey,
         long timestampSeconds,
@@ -224,6 +311,8 @@ public static class WebhookSigner
         WebhookReceiverProtocol protocol,
         string? webhookId = null)
     {
+        ValidateReceiverProtocol(protocol);
+
         if (string.IsNullOrWhiteSpace(secretKey) || payload is null || string.IsNullOrWhiteSpace(receivedSignature))
         {
             return false;
@@ -233,7 +322,7 @@ public static class WebhookSigner
         return VerifySignature(secretKey, timestampSeconds, payloadBytes, receivedSignature, protocol, webhookId);
     }
 
-    private static bool CheckCandidateSignature(
+    private static bool CheckCandidateSignatureZeroAlloc(
         string secretKey,
         long timestampSeconds,
         ReadOnlySpan<byte> payloadBytes,
@@ -241,30 +330,110 @@ public static class WebhookSigner
         WebhookReceiverProtocol protocol,
         string? webhookId)
     {
-        if (protocol == WebhookReceiverProtocol.Standard || (protocol == WebhookReceiverProtocol.AutoDetect && candidateSignature.StartsWith("v1,", StringComparison.Ordinal)))
-        {
-            if (string.IsNullOrWhiteSpace(webhookId))
-            {
-                return false;
-            }
+        Span<byte> digest = stackalloc byte[32];
+        Span<char> formatted = stackalloc char[68];
 
-            var expectedStandard = ComputeSignature(secretKey, timestampSeconds, payloadBytes, WebhookSenderProtocol.Standard, webhookId);
-            if (ConstantTimeEquals(expectedStandard.AsSpan(), candidateSignature))
+        if (protocol == WebhookReceiverProtocol.Standard ||
+            (protocol == WebhookReceiverProtocol.AutoDetect && candidateSignature.StartsWith("v1,".AsSpan(), StringComparison.Ordinal)))
+        {
+            if (!string.IsNullOrWhiteSpace(webhookId))
             {
-                return true;
+                ComputeHmacDigestSpan(secretKey, timestampSeconds, payloadBytes, webhookId, digest);
+                formatted[0] = 'v';
+                formatted[1] = '1';
+                formatted[2] = ',';
+                if (Convert.TryToBase64Chars(digest, formatted[3..], out var charsWritten) &&
+                    ConstantTimeEquals(formatted[..(3 + charsWritten)], candidateSignature))
+                {
+                    return true;
+                }
             }
         }
 
-        if (protocol == WebhookReceiverProtocol.EricksonLopez || protocol == WebhookReceiverProtocol.AutoDetect)
+        var checkDgii = protocol == WebhookReceiverProtocol.Dgii;
+        var checkErickson = protocol == WebhookReceiverProtocol.EricksonLopez || protocol == WebhookReceiverProtocol.AutoDetect;
+
+        if (checkDgii || checkErickson)
         {
-            var expectedErickson = ComputeSignature(secretKey, timestampSeconds, payloadBytes, WebhookSenderProtocol.EricksonLopez, null);
-            if (ConstantTimeEquals(expectedErickson.AsSpan(), candidateSignature))
+            ComputeHmacDigestSpan(secretKey, timestampSeconds, payloadBytes, webhookId: null, digest);
+
+            if (checkDgii)
             {
-                return true;
+                WriteLowerHex64(digest, formatted[..64]);
+                if (ConstantTimeEquals(formatted[..64], candidateSignature))
+                {
+                    return true;
+                }
+            }
+
+            if (checkErickson)
+            {
+                formatted[0] = 'v';
+                formatted[1] = '1';
+                formatted[2] = '=';
+                WriteLowerHex64(digest, formatted.Slice(3, 64));
+                if (ConstantTimeEquals(formatted[..67], candidateSignature))
+                {
+                    return true;
+                }
             }
         }
 
         return false;
+    }
+
+    private static void ComputeHmacDigestSpan(
+        string secretKey,
+        long timestampSeconds,
+        ReadOnlySpan<byte> payloadBytes,
+        string? webhookId,
+        Span<byte> destinationDigest)
+    {
+        var maxKeyBytes = Encoding.UTF8.GetMaxByteCount(secretKey.Length);
+        byte[]? rentedKey = maxKeyBytes > 256 ? BufferPool.Rent(maxKeyBytes) : null;
+        Span<byte> keyBuffer = rentedKey is not null ? rentedKey.AsSpan(0, maxKeyBytes) : stackalloc byte[256];
+
+        var maxCombinedBytes = (webhookId is not null ? Encoding.UTF8.GetMaxByteCount(webhookId.Length) + 1 : 0) + 25 + payloadBytes.Length;
+        byte[]? rentedCombined = maxCombinedBytes > 1024 ? BufferPool.Rent(maxCombinedBytes) : null;
+        Span<byte> combined = rentedCombined is not null ? rentedCombined.AsSpan(0, maxCombinedBytes) : stackalloc byte[1024];
+
+        var keyLength = 0;
+        try
+        {
+            keyLength = ExtractKeyBytesToSpan(secretKey.AsSpan(), keyBuffer);
+            Span<char> tsChars = stackalloc char[24];
+            timestampSeconds.TryFormat(tsChars, out var tsCharLen, provider: CultureInfo.InvariantCulture);
+
+            var offset = 0;
+            if (webhookId is not null)
+            {
+                offset += Encoding.UTF8.GetBytes(webhookId.AsSpan(), combined);
+                combined[offset++] = (byte)'.';
+            }
+
+            offset += Encoding.ASCII.GetBytes(tsChars[..tsCharLen], combined[offset..]);
+            combined[offset++] = (byte)'.';
+            payloadBytes.CopyTo(combined[offset..]);
+            offset += payloadBytes.Length;
+
+            HMACSHA256.HashData(keyBuffer[..keyLength], combined[..offset], destinationDigest);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(keyBuffer);
+            OnKeyBytesZeroed?.Invoke(keyBuffer[..keyLength].ToArray());
+            if (rentedKey is not null)
+            {
+                BufferPool.Return(rentedKey, clearArray: true);
+                OnBufferReturned?.Invoke(rentedKey);
+            }
+
+            if (rentedCombined is not null)
+            {
+                BufferPool.Return(rentedCombined, clearArray: true);
+                OnBufferReturned?.Invoke(rentedCombined);
+            }
+        }
     }
 
     private static bool ConstantTimeEquals(ReadOnlySpan<char> expected, ReadOnlySpan<char> received)
@@ -277,6 +446,35 @@ public static class WebhookSigner
         return CryptographicOperations.FixedTimeEquals(
             MemoryMarshal.AsBytes(expected),
             MemoryMarshal.AsBytes(received));
+    }
+
+    /// <summary>
+    /// Computes the HMAC-SHA256 signature for a payload stream using a <see cref="WebhookSecret"/>.
+    /// </summary>
+    /// <param name="secretKey">The shared secret key that generates the signature.</param>
+    /// <param name="timestampSeconds">The UNIX timestamp in seconds at which the signature was generated.</param>
+    /// <param name="payloadStream">The readable payload stream to hash incrementally.</param>
+    /// <param name="protocol">The webhook protocol specification determining the signature format.</param>
+    /// <param name="webhookId">The unique message or delivery identifier. Required when <paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/>.</param>
+    /// <param name="maxPayloadBytes">The optional maximum allowable bytes to read from the stream before aborting.</param>
+    /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
+    /// <returns>A task representing the asynchronous operation. The task result contains the formatted signature string.</returns>
+    /// <exception cref="ArgumentException"><paramref name="secretKey"/> is empty or uninitialized.</exception>
+    public static Task<string> ComputeSignatureAsync(
+        WebhookSecret secretKey,
+        long timestampSeconds,
+        Stream payloadStream,
+        WebhookSenderProtocol protocol = WebhookSenderProtocol.EricksonLopez,
+        string? webhookId = null,
+        long? maxPayloadBytes = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (secretKey.IsEmpty)
+        {
+            throw new ArgumentException("Secret key cannot be empty or uninitialized.", nameof(secretKey));
+        }
+
+        return ComputeSignatureAsync(secretKey.Value, timestampSeconds, payloadStream, protocol, webhookId, maxPayloadBytes, cancellationToken);
     }
 
     /// <summary>
@@ -293,9 +491,10 @@ public static class WebhookSigner
     /// <param name="maxPayloadBytes">The optional maximum allowable bytes to read from the stream before aborting.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains the formatted signature string.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="secretKey"/> or <paramref name="payloadStream"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/> and <paramref name="webhookId"/> is <see langword="null"/>, empty, or consists only of white-space characters</exception>
-    /// <exception cref="WebhookPayloadTooLargeException">The payload stream exceeds <paramref name="maxPayloadBytes"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="secretKey"/> or <paramref name="payloadStream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocol"/> is not a defined <see cref="WebhookSenderProtocol"/> value.</exception>
+    /// <exception cref="ArgumentException"><paramref name="protocol"/> is <see cref="WebhookSenderProtocol.Standard"/> and <paramref name="webhookId"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
+    /// <exception cref="WebhookPayloadTooLargeException">The payload stream exceeds <paramref name="maxPayloadBytes"/>.</exception>
     public static async Task<string> ComputeSignatureAsync(
         string secretKey,
         long timestampSeconds,
@@ -307,6 +506,7 @@ public static class WebhookSigner
     {
         ArgumentNullException.ThrowIfNull(secretKey);
         ArgumentNullException.ThrowIfNull(payloadStream);
+        ValidateSenderProtocol(protocol);
 
         var isStandard = protocol == WebhookSenderProtocol.Standard;
         if (isStandard && string.IsNullOrWhiteSpace(webhookId))
@@ -315,8 +515,8 @@ public static class WebhookSigner
         }
 
         var prefix = isStandard
-            ? $"{webhookId}.{timestampSeconds}."
-            : $"{timestampSeconds}.";
+            ? string.Create(CultureInfo.InvariantCulture, $"{webhookId}.{timestampSeconds}.")
+            : string.Create(CultureInfo.InvariantCulture, $"{timestampSeconds}.");
 
         using var hmac = CreateHmac(secretKey, prefix);
 
@@ -343,12 +543,35 @@ public static class WebhookSigner
         }
         finally
         {
-            BufferPool.Return(rentedBuffer);
+            BufferPool.Return(rentedBuffer, clearArray: true);
             OnBufferReturned?.Invoke(rentedBuffer);
         }
 
-        return FormatSignature(hmac, isStandard);
+        return FormatSignature(hmac, protocol);
     }
+
+    /// <summary>
+    /// Verifies the signature of an incoming webhook payload stream using a <see cref="WebhookSecret"/> and constant-time comparison.
+    /// </summary>
+    /// <param name="secretKey">The shared secret key to verify against the signature.</param>
+    /// <param name="timestampSeconds">The timestamp header value in seconds.</param>
+    /// <param name="payloadStream">The readable payload stream to verify.</param>
+    /// <param name="receivedSignature">The signature header value received, which may contain multiple space-delimited signatures.</param>
+    /// <param name="protocol">The expected webhook receiver protocol convention.</param>
+    /// <param name="webhookId">The unique message or delivery identifier, if available.</param>
+    /// <param name="maxPayloadBytes">The optional maximum allowable bytes to read from the stream before aborting.</param>
+    /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
+    /// <returns>A task representing the asynchronous operation. The task result contains <see langword="true"/> if the signature is valid; otherwise, <see langword="false"/>.</returns>
+    public static Task<bool> VerifySignatureAsync(
+        WebhookSecret secretKey,
+        long timestampSeconds,
+        Stream payloadStream,
+        string receivedSignature,
+        WebhookReceiverProtocol protocol = WebhookReceiverProtocol.AutoDetect,
+        string? webhookId = null,
+        long? maxPayloadBytes = null,
+        CancellationToken cancellationToken = default) =>
+        VerifySignatureAsync(new[] { secretKey.Value }, timestampSeconds, payloadStream, receivedSignature, protocol, webhookId, maxPayloadBytes, cancellationToken);
 
     /// <summary>
     /// Verifies the signature of an incoming webhook payload stream using constant-time comparison according to protocol rules.
@@ -387,7 +610,7 @@ public static class WebhookSigner
     /// <param name="maxPayloadBytes">The optional maximum allowable bytes to read from the stream before aborting.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains <see langword="true"/> if the signature is valid; otherwise, <see langword="false"/>.</returns>
-    /// <exception cref="WebhookPayloadTooLargeException">The payload stream exceeds <paramref name="maxPayloadBytes"/></exception>
+    /// <exception cref="WebhookPayloadTooLargeException">The payload stream exceeds <paramref name="maxPayloadBytes"/>.</exception>
     public static Task<bool> VerifySignatureAsync(
         string secretKey,
         long timestampSeconds,
@@ -415,7 +638,8 @@ public static class WebhookSigner
     /// <param name="maxPayloadBytes">The optional maximum allowable bytes to read from the stream before aborting.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains <see langword="true"/> if the signature is valid for any key; otherwise, <see langword="false"/>.</returns>
-    /// <exception cref="WebhookPayloadTooLargeException">The payload stream exceeds <paramref name="maxPayloadBytes"/></exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocol"/> is not a defined <see cref="WebhookReceiverProtocol"/> value.</exception>
+    /// <exception cref="WebhookPayloadTooLargeException">The payload stream exceeds <paramref name="maxPayloadBytes"/>.</exception>
     public static async Task<bool> VerifySignatureAsync(
         IEnumerable<string> secretKeys,
         long timestampSeconds,
@@ -426,9 +650,33 @@ public static class WebhookSigner
         long? maxPayloadBytes,
         CancellationToken cancellationToken = default)
     {
+        var (isValid, _) = await VerifySignatureWithDigestAsync(
+            secretKeys,
+            timestampSeconds,
+            payloadStream,
+            receivedSignature,
+            protocol,
+            webhookId,
+            maxPayloadBytes,
+            cancellationToken).ConfigureAwait(false);
+        return isValid;
+    }
+
+    internal static async Task<(bool IsValid, string? MatchedDigestHex)> VerifySignatureWithDigestAsync(
+        IEnumerable<string> secretKeys,
+        long timestampSeconds,
+        Stream payloadStream,
+        string receivedSignature,
+        WebhookReceiverProtocol protocol,
+        string? webhookId,
+        long? maxPayloadBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateReceiverProtocol(protocol);
+
         if (secretKeys is null || payloadStream is null || string.IsNullOrWhiteSpace(receivedSignature))
         {
-            return false;
+            return (false, null);
         }
 
         var signatureSpan = receivedSignature.AsSpan().Trim();
@@ -453,25 +701,30 @@ public static class WebhookSigner
                 candidates.Add(candidate.ToString());
                 if (candidates.Count > 5)
                 {
-                    return false;
+                    return (false, null);
                 }
             }
         }
 
         var needsStandard = false;
         var needsErickson = false;
+        var needsDgii = false;
 
         if (protocol == WebhookReceiverProtocol.Standard)
         {
             if (string.IsNullOrWhiteSpace(webhookId))
             {
-                return false;
+                return (false, null);
             }
             needsStandard = true;
         }
         else if (protocol == WebhookReceiverProtocol.EricksonLopez)
         {
             needsErickson = true;
+        }
+        else if (protocol == WebhookReceiverProtocol.Dgii)
+        {
+            needsDgii = true;
         }
         else
         {
@@ -492,38 +745,45 @@ public static class WebhookSigner
 
             if (!needsStandard && !needsErickson)
             {
-                return false;
+                return (false, null);
             }
         }
 
         var standardHashes = new List<IncrementalHash>();
-        var ericksonHashes = new List<IncrementalHash>();
+        var timestampOnlyHashes = new List<IncrementalHash>();
         var allHashes = new List<IncrementalHash>();
+        string? standardPrefix = null;
+        string? timestampPrefix = null;
 
         try
         {
             foreach (var secretKey in secretKeys)
             {
-                if (string.IsNullOrWhiteSpace(secretKey)) continue;
+                if (string.IsNullOrWhiteSpace(secretKey))
+                {
+                    continue;
+                }
 
                 if (needsStandard)
                 {
-                    var hmac = CreateHmac(secretKey, $"{webhookId}.{timestampSeconds}.");
+                    standardPrefix ??= string.Create(CultureInfo.InvariantCulture, $"{webhookId}.{timestampSeconds}.");
+                    var hmac = CreateHmac(secretKey, standardPrefix);
                     standardHashes.Add(hmac);
                     allHashes.Add(hmac);
                 }
 
-                if (needsErickson)
+                if (needsErickson || needsDgii)
                 {
-                    var hmac = CreateHmac(secretKey, $"{timestampSeconds}.");
-                    ericksonHashes.Add(hmac);
+                    timestampPrefix ??= string.Create(CultureInfo.InvariantCulture, $"{timestampSeconds}.");
+                    var hmac = CreateHmac(secretKey, timestampPrefix);
+                    timestampOnlyHashes.Add(hmac);
                     allHashes.Add(hmac);
                 }
             }
 
             if (allHashes.Count == 0)
             {
-                return false;
+                return (false, null);
             }
 
             byte[] rentedBuffer = BufferPool.Rent(8192);
@@ -552,35 +812,64 @@ public static class WebhookSigner
             }
             finally
             {
-                BufferPool.Return(rentedBuffer);
+                CryptographicOperations.ZeroMemory(rentedBuffer);
+                BufferPool.Return(rentedBuffer, clearArray: true);
                 OnBufferReturned?.Invoke(rentedBuffer);
             }
 
+            var overallMatched = false;
+            string? matchedDigestHex = null;
+            byte[] digestBytes = new byte[32];
+
             foreach (var hmac in standardHashes)
             {
-                var computed = FormatSignature(hmac, isStandard: true);
+                hmac.GetHashAndReset(digestBytes);
+                var computed = FormatDigestToString(digestBytes, WebhookSenderProtocol.Standard);
+                var keyMatched = false;
                 foreach (var cand in candidates)
                 {
-                    if (ConstantTimeEquals(computed.AsSpan(), cand.AsSpan()))
-                    {
-                        return true;
-                    }
+                    keyMatched |= ConstantTimeEquals(computed.AsSpan(), cand.AsSpan());
                 }
+
+                if (keyMatched && matchedDigestHex is null)
+                {
+                    matchedDigestHex = ToHexLower(digestBytes);
+                }
+                overallMatched |= keyMatched;
             }
 
-            foreach (var hmac in ericksonHashes)
+            foreach (var hmac in timestampOnlyHashes)
             {
-                var computed = FormatSignature(hmac, isStandard: false);
-                foreach (var cand in candidates)
+                hmac.GetHashAndReset(digestBytes);
+                var hexDigest = ToHexLower(digestBytes);
+                var keyMatched = false;
+
+                if (needsErickson)
                 {
-                    if (ConstantTimeEquals(computed.AsSpan(), cand.AsSpan()))
+                    var computedErickson = $"{EricksonLopezSignaturePrefix}{hexDigest}";
+                    foreach (var cand in candidates)
                     {
-                        return true;
+                        keyMatched |= ConstantTimeEquals(computedErickson.AsSpan(), cand.AsSpan());
                     }
                 }
+
+                if (needsDgii)
+                {
+                    foreach (var cand in candidates)
+                    {
+                        keyMatched |= ConstantTimeEquals(hexDigest.AsSpan(), cand.AsSpan());
+                    }
+                }
+
+                if (keyMatched && matchedDigestHex is null)
+                {
+                    matchedDigestHex = hexDigest;
+                }
+                overallMatched |= keyMatched;
             }
 
-            return false;
+            CryptographicOperations.ZeroMemory(digestBytes);
+            return (overallMatched, matchedDigestHex);
         }
         finally
         {
@@ -591,9 +880,38 @@ public static class WebhookSigner
         }
     }
 
+    internal static byte[] ExtractKeyBytes(string secretKey)
+    {
+        var maxBytes = Encoding.UTF8.GetMaxByteCount(secretKey.Length);
+        var scratch = new byte[maxBytes];
+        try
+        {
+            var len = ExtractKeyBytesToSpan(secretKey.AsSpan(), scratch);
+            return scratch.AsSpan(0, len).ToArray();
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(scratch);
+        }
+    }
+
+    private static int ExtractKeyBytesToSpan(ReadOnlySpan<char> secretKey, Span<byte> destination)
+    {
+        if (secretKey.StartsWith("whsec_".AsSpan(), StringComparison.Ordinal))
+        {
+            var base64Span = secretKey[6..];
+            if (!base64Span.IsEmpty && Convert.TryFromBase64Chars(base64Span, destination, out var bytesWritten))
+            {
+                return bytesWritten;
+            }
+        }
+
+        return Encoding.UTF8.GetBytes(secretKey, destination);
+    }
+
     private static IncrementalHash CreateHmac(string secretKey, string prefix)
     {
-        var keyBytes = Encoding.UTF8.GetBytes(secretKey);
+        var keyBytes = ExtractKeyBytes(secretKey);
         try
         {
             var hmac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, keyBytes);
@@ -609,22 +927,53 @@ public static class WebhookSigner
         }
     }
 
-    private static string FormatSignature(IncrementalHash hmac, bool isStandard)
+    private static string FormatSignature(IncrementalHash hmac, WebhookSenderProtocol protocol)
     {
         Span<byte> hashBytes = stackalloc byte[32];
         hmac.GetHashAndReset(hashBytes);
+        return FormatDigestToString(hashBytes, protocol);
+    }
 
-        if (isStandard)
+    private static string FormatDigestToString(ReadOnlySpan<byte> hashBytes, WebhookSenderProtocol protocol)
+    {
+        if (protocol == WebhookSenderProtocol.Standard)
         {
             var base64 = Convert.ToBase64String(hashBytes);
             return $"{StandardSignaturePrefix}{base64}";
         }
 
-#if NET9_0_OR_GREATER
-        var hexHash = Convert.ToHexStringLower(hashBytes);
-#else
-        var hexHash = Convert.ToHexString(hashBytes).ToLowerInvariant();
-#endif
-        return $"{EricksonLopezSignaturePrefix}{hexHash}";
+        var hexHash = ToHexLower(hashBytes);
+        return protocol == WebhookSenderProtocol.Dgii
+            ? hexHash
+            : $"{EricksonLopezSignaturePrefix}{hexHash}";
+    }
+
+    private static string ToHexLower(ReadOnlySpan<byte> bytes) =>
+        Convert.ToHexStringLower(bytes);
+
+    private static void WriteLowerHex64(ReadOnlySpan<byte> digest, Span<char> destination)
+    {
+        for (var i = 0; i < 32; i++)
+        {
+            var b = digest[i];
+            destination[i * 2] = LowerHexAlphabet[b >> 4];
+            destination[(i * 2) + 1] = LowerHexAlphabet[b & 0x0F];
+        }
+    }
+
+    private static void ValidateSenderProtocol(WebhookSenderProtocol protocol)
+    {
+        if (!Enum.IsDefined(protocol))
+        {
+            throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unsupported webhook sender protocol.");
+        }
+    }
+
+    private static void ValidateReceiverProtocol(WebhookReceiverProtocol protocol)
+    {
+        if (!Enum.IsDefined(protocol))
+        {
+            throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unsupported webhook receiver protocol.");
+        }
     }
 }

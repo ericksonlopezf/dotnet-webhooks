@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Globalization;
 
 namespace EricksonLopez.Webhooks;
 
@@ -13,7 +14,7 @@ public sealed class WebhookPayloadTooLargeException : InvalidOperationException
     /// </summary>
     /// <param name="maxBytes">The maximum allowable byte size that was exceeded.</param>
     public WebhookPayloadTooLargeException(long maxBytes)
-        : base($"Webhook payload size exceeds the maximum allowable limit of {maxBytes} bytes.")
+        : base(string.Create(CultureInfo.InvariantCulture, $"Webhook payload size exceeds the maximum allowable limit of {maxBytes} bytes."))
     {
         MaxBytes = maxBytes;
     }

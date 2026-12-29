@@ -20,5 +20,10 @@ public enum WebhookReceiverProtocol
     /// <summary>
     /// Requires the StandardWebhooks specification headers (<c>webhook-*</c>).
     /// </summary>
-    Standard = 2
+    Standard = 2,
+
+    /// <summary>
+    /// Requires the Dominican Republic DGII electronic invoicing protocol headers (<c>X-FE-*</c>) and raw lowercase hex signature.
+    /// </summary>
+    Dgii = 3
 }

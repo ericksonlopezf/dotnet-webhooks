@@ -2,12 +2,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Description>Unit tests for EricksonLopez.Webhooks delivery engine.</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EricksonLopez.Webhooks\EricksonLopez.Webhooks.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Webhooks.PaymentGateways\EricksonLopez.Webhooks.PaymentGateways.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,7 +24,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
 </Project>

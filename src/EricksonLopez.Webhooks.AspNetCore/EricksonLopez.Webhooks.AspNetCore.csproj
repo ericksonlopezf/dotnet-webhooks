@@ -2,7 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>EricksonLopez.Webhooks.AspNetCore</AssemblyName>
     <RootNamespace>EricksonLopez.Webhooks.AspNetCore</RootNamespace>
     <PackageId>EricksonLopez.Webhooks.AspNetCore</PackageId>
@@ -22,14 +22,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="EricksonLopez.Webhooks.AspNetCore.Tests" />
-    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" Key="$(CastlePublicKey)" Condition="'$(SignAssembly)' == 'true'" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" Condition="'$(SignAssembly)' != 'true'" />
   </ItemGroup>
-
-  <!-- Prevent CS0757 duplicate partial method implementations from Microsoft.Gen.Logging on .NET 8/9 where SDK generator is active -->
-  <Target Name="RemoveDuplicateLoggingGenerator" BeforeTargets="CoreCompile" Condition="'$(TargetFramework)' == 'net8.0' or '$(TargetFramework)' == 'net9.0'">
-    <ItemGroup>
-      <Analyzer Remove="@(Analyzer)" Condition="'%(FileName)' == 'Microsoft.Gen.Logging'" />
-    </ItemGroup>
-  </Target>
 
 </Project>

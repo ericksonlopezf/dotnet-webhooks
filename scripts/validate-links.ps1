@@ -1,4 +1,4 @@
-# Copyright © Erickson Lopez. MIT License.
+# Copyright (c) Erickson Lopez. MIT License.
 [CmdletBinding()]
 param (
     [string]$RootDirectory = "."
@@ -60,10 +60,10 @@ foreach ($file in $mdFiles) {
 }
 
 if ($brokenLinks.Count -eq 0) {
-    Write-Host "  ✅ All relative links across documentation and root files resolve successfully." -ForegroundColor Green
+    Write-Host "  [OK] All relative links across documentation and root files resolve successfully." -ForegroundColor Green
     exit 0
 } else {
-    Write-Host "  ❌ Found $($brokenLinks.Count) broken link(s):" -ForegroundColor Red
+    Write-Host "  [FAIL] Found $($brokenLinks.Count) broken link(s):" -ForegroundColor Red
     foreach ($bl in $brokenLinks) {
         Write-Host "    - Source: $($bl.SourceFile)" -ForegroundColor Yellow
         Write-Host "      Target: $($bl.Link)" -ForegroundColor Gray

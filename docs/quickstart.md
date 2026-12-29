@@ -17,6 +17,9 @@ dotnet add package EricksonLopez.Webhooks.AspNetCore
 
 # (Optional) Distributed Redis DLQ and replay detector
 dotnet add package EricksonLopez.Webhooks.Redis
+
+# (Optional) Provider-pinned payment & messaging gateway signature schemes
+dotnet add package EricksonLopez.Webhooks.PaymentGateways
 ```
 
 ---
@@ -43,11 +46,16 @@ builder.Services.AddWebhooks(options =>
 Inject `IWebhookSender` into your controller, background service, or Minimal API endpoint:
 
 ```csharp
+using System;
+using System.Security.Cryptography;
+
 app.MapPost("/api/orders/checkout", async (IWebhookSender sender) =>
 {
+    var ephemeralSecret = Environment.GetEnvironmentVariable("WEBHOOK_SECRET")
+        ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     var message = new WebhookMessage(
         new Uri("https://partner.example.com/webhooks"),
-        new WebhookSecret("whsec_live_secret_key_1234567890"),
+        new WebhookSecret(ephemeralSecret),
         "order.completed",
         $"evt_{Guid.NewGuid():N}",
         "{\"orderId\":\"ord_9921\",\"amount\":99.50}");
@@ -68,17 +76,20 @@ app.MapPost("/api/orders/checkout", async (IWebhookSender sender) =>
 In `Program.cs`, configure `AddWebhookReceiver`:
 
 ```csharp
+using System;
+using System.Security.Cryptography;
 using EricksonLopez.Webhooks.AspNetCore;
 
 builder.Services.AddWebhookReceiver(options =>
 {
-    options.SecretKey = builder.Configuration["Webhooks:ReceiverSecret"] ?? "whsec_shared_secret_key";
+    options.SecretKey = builder.Configuration["Webhooks:ReceiverSecret"]
+        ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     options.TimestampTolerance = TimeSpan.FromMinutes(5); // Reject replays drifting beyond 5 min
     options.MaxPayloadSizeBytes = 2 * 1024 * 1024;        // 2 MB maximum body limit
 });
 
-// Register single-node in-memory replay detector
-builder.Services.AddInMemoryReplayDetector(TimeSpan.FromMinutes(5));
+// Register single-node in-memory replay detector (2 * TimestampTolerance window)
+builder.Services.AddInMemoryReplayDetector(TimeSpan.FromMinutes(10));
 ```
 
 ### Step B: Protect Inbound Webhook Routes

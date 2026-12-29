@@ -11,8 +11,9 @@
 - [ ] `EricksonLopez.Webhooks`
 - [ ] `EricksonLopez.Webhooks.AspNetCore`
 - [ ] `EricksonLopez.Webhooks.Redis`
+- [ ] `EricksonLopez.Webhooks.PaymentGateways`
 - [ ] `EricksonLopez.Webhooks.Benchmarks`
-- [ ] `EricksonLopez.Webhooks.Sample`
+- [ ] `EricksonLopez.Webhooks.Showcase`
 - [ ] Documentation / CI / Build tooling
 
 ## Type of Change
@@ -25,9 +26,9 @@
 
 ## Architectural Invariants & Quality Gates Checklist
 <!-- Verify that all repository quality standards and gates are satisfied. -->
-- [ ] **Compilation**: Solution compiles cleanly across all target frameworks (`net8.0`, `net9.0`, `net10.0`) with `TreatWarningsAsErrors=true`.
+- [ ] **Compilation**: Solution compiles cleanly on `.NET 10.0 LTS` (`net10.0`) with `TreatWarningsAsErrors=true`.
 - [ ] **Tests**: Unit and integration tests pass locally (`dotnet test EricksonLopez.Webhooks.slnx -c Release`).
-- [ ] **Repository Compliance**: Compliance verification passes (`pwsh ./scripts/validate-compliance.ps1`).
+- [ ] **Repository Compliance**: Compliance verification passes (`pwsh ./scripts/verify-compliance.ps1`).
 - [ ] **Formatting**: Code adheres to `.editorconfig` formatting (`dotnet format --verify-no-changes`).
 - [ ] **Native AOT**: Changes do not introduce dynamic reflection, runtime code generation, or trimming warnings (`EnableTrimAnalyzer=true`).
 - [ ] **Mutation Testing**: Stryker mutation score remains at or above the 95% threshold (`dotnet stryker --config-file stryker-config.json`).

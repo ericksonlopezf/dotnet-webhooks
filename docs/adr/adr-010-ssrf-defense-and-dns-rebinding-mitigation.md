@@ -1,7 +1,7 @@
 # ADR-010: Server-Side Request Forgery (SSRF) Defense and DNS Rebinding Mitigation
 
 ## Status
-Accepted
+Accepted (Amended — `EricksonLopez.Security.Network` 2.0.0 Integration, Unconditional IMDS Blocking, `UseCookies=false` & `UseProxy=false`)
 
 ## Date
 2026-09-05
@@ -25,12 +25,13 @@ We integrate zero-trust network perimeter defense directly into `EricksonLopez.W
    - While effective for most cases, this layer alone is vulnerable to DNS rebinding TOCTOU attacks.
 
 2. **Layer 2 — Connection-Time Socket Validation (`ConnectCallback` in `SafeSocketsHttpHandlerFactory`):**
-   - `SafeSocketsHttpHandlerFactory` constructs a hardened `SocketsHttpHandler` with a custom `ConnectCallback` lambda.
-   - This callback resolves DNS and validates the final resolved IP **at the exact moment the TCP socket is established** — after the `HttpClient` has decided to connect — completely neutralizing DNS rebinding TOCTOU attacks where a domain resolves to an allowed IP during Layer 1 but switches to a forbidden IP by the time of actual connection.
+   - `SafeSocketsHttpHandlerFactory` constructs a hardened `SocketsHttpHandler` configured with `AllowAutoRedirect = false`, `UseCookies = false`, and `UseProxy = false` (preventing HTTP 3xx open-redirect SSRF hopping, cross-tenant cookie jar contamination, and ambient `HTTP_PROXY`/`HTTPS_PROXY` environment variable interception) alongside a custom `ConnectCallback` backed by `EricksonLopez.Security.Network` (`2.0.0`).
+   - This callback resolves DNS and validates every candidate IP **at the exact moment the TCP socket is established**, iterating across resolved addresses with Happy Eyeballs multi-IP fallback and completely neutralizing DNS rebinding TOCTOU attacks.
    - Both layers must allow a destination for the connection to succeed.
 
-3. **Comprehensive Range Blocking (both layers):**
-   - IPv4 and IPv6 loopback, link-local, cloud metadata (169.254.169.254), broadcast, multicast, and RFC 1918 private subnets are blocked at both layers.
+3. **Unconditional Cloud Metadata Isolation & Comprehensive CIDR Range Blocking:**
+   - **Unconditional Link-Local & Cloud Metadata Blocking (`WH-SSRF-001`)**: IPv4 link-local / AWS, GCP, and Azure IMDS (`169.254.0.0/16`, `169.254.169.254`) and IPv6 link-local (`fe80::/10`) are **unconditionally blocked** even when `AllowPrivateNetworks = true`.
+   - **Private & Special-Use Subnets (`WH-SSRF-002`)**: When `AllowPrivateNetworks = false` (default), IPv4/IPv6 loopback (`127.0.0.0/8`, `::1`), RFC 1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), CGNAT (`100.64.0.0/10`), Multicast (`224.0.0.0/4`, `ff00::/8`), Reserved/Broadcast (`0.0.0.0/8`, `240.0.0.0/4`), IPv6 Unique Local (`fc00::/7`, `fd00::/8`), NAT64 (`64:ff9b::/96`), and IPv6 Unspecified (`::`) are strictly rejected.
 
 4. **URL Scheme Preflight Validation:**
    - `WebhookSender.SendAsync` validates that destination URLs strictly use `http` or `https` schemes, fast-failing with `WebhookErrors.InvalidConfiguration` on unsupported or malicious schemes (e.g. `file://`, `gopher://`, `ftp://`).
@@ -44,7 +45,7 @@ We integrate zero-trust network perimeter defense directly into `EricksonLopez.W
 ### Positive
 - Robust, out-of-the-box protection against critical SSRF and cloud credential theft vulnerabilities.
 - Complete mitigation of DNS rebinding race conditions at the socket layer.
-- Zero external runtime SaaS dependencies; relies on battle-tested ecosystem security components.
+- Zero external runtime SaaS dependencies; relies on audited in-process socket and DNS validation.
 - Compliant with enterprise DevSecOps and SOC 2 / ISO 27001 network perimeter standards.
 
 ### Negative

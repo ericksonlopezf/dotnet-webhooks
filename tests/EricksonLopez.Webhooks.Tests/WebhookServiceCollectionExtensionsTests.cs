@@ -1,5 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Net.Http;
+using System.Threading.Tasks;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -178,7 +180,7 @@ public sealed class WebhookServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddWebhooks_CreatesNamedClientWithConfiguredPrimaryHandler()
+    public void AddWebhooks_WhenResolved_CreatesNamedClientWithConfiguredPrimaryHandler()
     {
         var services = new ServiceCollection();
         services.AddLogging();

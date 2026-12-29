@@ -23,5 +23,10 @@ public enum WebhookProtocol
     /// <remarks>
     /// Applies only to inbound receiver verification and cannot be used during outbound dispatch.
     /// </remarks>
-    AutoDetect = 2
+    AutoDetect = 2,
+
+    /// <summary>
+    /// Specifies the Dominican Republic DGII electronic invoicing webhook protocol format using <c>X-FE-*</c> headers and raw lowercase hex signature.
+    /// </summary>
+    Dgii = 3
 }

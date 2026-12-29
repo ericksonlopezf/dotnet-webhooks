@@ -10,9 +10,10 @@
 /scripts/                   @ericksonlopezf
 
 # Source packages
-/src/EricksonLopez.Webhooks/               @ericksonlopezf
-/src/EricksonLopez.Webhooks.AspNetCore/    @ericksonlopezf
-/src/EricksonLopez.Webhooks.Redis/         @ericksonlopezf
+/src/EricksonLopez.Webhooks/                 @ericksonlopezf
+/src/EricksonLopez.Webhooks.AspNetCore/      @ericksonlopezf
+/src/EricksonLopez.Webhooks.PaymentGateways/ @ericksonlopezf
+/src/EricksonLopez.Webhooks.Redis/           @ericksonlopezf
 
 # Test suites & benchmarks
 /tests/                     @ericksonlopezf

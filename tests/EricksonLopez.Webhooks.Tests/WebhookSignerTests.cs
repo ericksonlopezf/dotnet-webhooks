@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Threading.Tasks;
 using AwesomeAssertions;
 using Xunit;
 
@@ -62,7 +63,7 @@ public sealed class WebhookSignerTests
     [Fact]
     public void ComputeSignature_Utf8SpecialCharacters_ProducesDeterministicDigest()
     {
-        var payload = "{\"greeting\":\"¡Hola, mundo! \ud83d\ude80\",\"author\":\"José Pérez\"}";
+        var payload = "{\"greeting\":\"Hello, world! é ü \ud83d\ude80\",\"author\":\"André Müller\"}";
 
         var sig1 = WebhookSigner.ComputeSignature(Secret, DefaultTimestamp, payload);
         var sig2 = WebhookSigner.ComputeSignature(Secret, DefaultTimestamp, payload);

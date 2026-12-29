@@ -12,8 +12,9 @@ When an incoming webhook is rejected with HTTP 401 Unauthorized, the response JS
 
 | Error Code | Root Cause | Recommended Remediation |
 |---|---|---|
-| **`WebhookValidator.MissingSignature`** | The request did not transmit the signature header (`X-Webhook-Signature` or `webhook-signature`). | Verify that the sending platform has configured the signature header. If behind Cloudflare or an API Gateway, verify the proxy preserves custom headers. |
-| **`WebhookValidator.InvalidTimestamp`** | The timestamp header (`X-Webhook-Timestamp` or `webhook-timestamp`) is missing or cannot be parsed as a 64-bit integer Unix timestamp. | Ensure timestamps are transmitted as Unix epoch seconds (e.g. `1757760000`). |
+| **`WebhookValidator.MissingSignature`** | The request did not transmit the signature header (`X-Webhook-Signature`, `webhook-signature`, or `X-FE-Signature`). | Verify that the sending platform has configured the signature header. If behind Cloudflare or an API Gateway, verify the proxy preserves custom headers. |
+| **`WebhookValidator.MissingDeliveryId`** | `RequireDeliveryId = true` and the incoming request omitted `X-Webhook-Delivery-Id` or `webhook-id`. | Ensure the webhook publisher emits a unique delivery ID header per dispatch, or set `RequireDeliveryId = false` if the upstream protocol (e.g., `Dgii`) does not specify a delivery ID header. |
+| **`WebhookValidator.InvalidTimestamp`** | The timestamp header (`X-Webhook-Timestamp`, `webhook-timestamp`, or `X-FE-Timestamp`) is missing or cannot be parsed as a 64-bit integer Unix timestamp. | Ensure timestamps are transmitted as Unix epoch seconds (e.g. `1757760000`). |
 | **`WebhookValidator.TimestampExpired`** | The timestamp drifts beyond the configured `TimestampTolerance` window (default: 5 minutes) relative to the receiver's `TimeProvider`. | Check NTP time synchronization on both the sending host and receiver cluster. In multi-region deployments with high latency, consider widening `TimestampTolerance` (e.g. 10 minutes). |
 | **`WebhookValidator.InvalidSignature`** | 1. Secret key mismatch.<br/>2. Reverse proxy or WAF mutated the request body in transit (e.g. altering JSON formatting, indentation, or newline characters `\r\n` vs `\n`).<br/>3. Wire protocol mismatch (hex vs base64). | 1. Confirm the shared symmetric secret matches.<br/>2. Ensure reverse proxies treat webhook endpoints as raw binary passthroughs without re-serializing JSON.<br/>3. Verify whether the sender formats as `X-Webhook-*` or StandardWebhooks `webhook-*`. |
 | **`WebhookValidator.ReplayDetected`** | The unique message identifier (`webhook-id` or `X-Webhook-Delivery-Id`) was already successfully recorded within the retention window. | Indicates an upstream retry of an already-processed event. Verify whether the sender resends payloads on slow acknowledgements. |
@@ -96,10 +97,14 @@ PATCH, PUT, or DELETE requests sent to the webhook `RoutePath` are being rejecte
 If your webhook endpoint exclusively accepts POST requests, set `ValidatePostOnly = true` in `WebhookReceiverOptions`:
 
 ```csharp
+using System;
+using System.Security.Cryptography;
+
 builder.Services.AddWebhookReceiver(options =>
 {
     options.RoutePath = "/api/webhooks/incoming";
-    options.SecretKey = "whsec_...";
+    options.SecretKey = Environment.GetEnvironmentVariable("WEBHOOK_SECRET")
+        ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     options.ValidatePostOnly = true; // Only POST requests are intercepted
 });
 ```

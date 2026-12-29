@@ -2,13 +2,12 @@
 
 ## Supported Versions
 
-We actively provide security patches and updates for the following versions of `EricksonLopez.Webhooks`, `EricksonLopez.Webhooks.AspNetCore`, and `EricksonLopez.Webhooks.Redis`:
+We actively provide security patches and updates for the following versions of `EricksonLopez.Webhooks`, `EricksonLopez.Webhooks.AspNetCore`, `EricksonLopez.Webhooks.Redis`, and `EricksonLopez.Webhooks.PaymentGateways`:
 
 | Version | Supported          | Security Maintenance Status |
 | :---: | :---: | :--- |
-| **2.0.x** | :white_check_mark: | **Active Development** (Current stable release) |
-| **1.1.x** | :white_check_mark: | **Maintenance Mode** (Critical security fixes only) |
-| **1.0.x** | :x: | **End of Life** (Superseded by 1.1.x and 2.0.x) |
+| **2.0.x** | :white_check_mark: | **Release Candidate (`main`)** (Hardened `.NET 10.0 LTS` release candidate) |
+| **1.0.x** | :white_check_mark: | **Active Stable Release** (Current stable NuGet.org baseline) |
 | **< 1.0** | :x: | **Unsupported** |
 
 ---
@@ -25,7 +24,7 @@ If you identify or suspect a security vulnerability (such as a cryptographic def
 
 ### What to Include in Your Report
 To enable rapid evaluation and coordinated patching, please provide:
-1. **Affected Component**: Specify the package (`EricksonLopez.Webhooks`, `EricksonLopez.Webhooks.AspNetCore`, or `EricksonLopez.Webhooks.Redis`) and target framework (`net8.0`, `net9.0`, or `net10.0`).
+1. **Affected Component**: Specify the package (`EricksonLopez.Webhooks`, `EricksonLopez.Webhooks.AspNetCore`, `EricksonLopez.Webhooks.Redis`, or `EricksonLopez.Webhooks.PaymentGateways`), package version, and `.NET 10.0 LTS` (`net10.0`) runtime environment.
 2. **Vulnerability Classification**: (e.g. SSRF evasion, timing variance, algorithmic complexity DoS, secret leakage).
 3. **Reproduction Proof-of-Concept (PoC)**: Minimal, self-contained C# code snippet or HTTP request sequence demonstrating the issue.
 4. **Impact Assessment**: Technical explanation of the potential exploitability and blast radius.
@@ -42,12 +41,13 @@ Please do not open public GitHub issues, discussions, or pull requests regarding
 
 ## Supply Chain Security
 
-`EricksonLopez.Webhooks` implements enterprise-grade supply chain defense mechanisms:
+`EricksonLopez.Webhooks` implements layered supply chain defense mechanisms separating CLR assembly identity from cryptographic package provenance:
 
-1. **Strong Name Signing**: All production assemblies are strongly named using an RSA-2048 signing key (`EricksonLopez.snk`). Public key identity is verified via `Directory.Build.props`.
-2. **Deterministic Builds & SourceLink**: Every package embeds compiler flags (`PublishRepositoryUrl=true`, `EmbedUntrackedSources=true`) and integrates `Microsoft.SourceLink.GitHub` to bind compiled binaries deterministically to verifiable Git commits.
-3. **Symbol Packages (`.snupkg`)**: Debugging symbols are published alongside NuGet packages to allow audited step-through debugging of the exact source code.
-4. **Automated Vulnerability Audits**: Continuous integration pipelines execute `dotnet list package --vulnerable --include-transitive` and GitHub CodeQL static security analysis weekly and on every pull request.
+1. **CLR Strong-Name Identity (`EricksonLopez.snk`)**: All production assemblies are strong-named (`PublicKeyToken=f3a287785b2818a1`) via `Directory.Build.props` so strong-named enterprise .NET hosts can bind and load the assemblies without `FileLoadException`. Per Microsoft .NET runtime guidance, `.snk` strong naming serves strictly as a deterministic CLR assembly identity mechanism—not a secret cryptographic trust or tamper-resistance boundary.
+2. **Cryptographic Package Provenance (NuGet OIDC & Sigstore SLSA Attestations)**: Package authenticity, publisher identity, and build tamper-evidence are enforced via short-lived **NuGet OIDC Trusted Publishing** (`NuGet/login` without long-lived static API keys) and **Sigstore SLSA build provenance attestations** (`actions/attest-build-provenance`) binding every `.nupkg` and `.snupkg` SHA-256 digest to the exact GitHub Actions workflow and commit SHA.
+3. **Deterministic Builds & SourceLink**: Every package embeds deterministic compiler flags (`ContinuousIntegrationBuild=true`, `PublishRepositoryUrl=true`, `EmbedUntrackedSources=true`) and integrates `Microsoft.SourceLink.GitHub` (`PrivateAssets="All"`) to bind compiled binaries deterministically to verifiable Git commits.
+4. **Symbol Packages (`.snupkg`)**: Portable PDB debugging symbols are published alongside NuGet packages to allow audited step-through debugging of the exact source code.
+5. **Deterministic Vulnerability & Static Security Gates**: Continuous integration pipelines enforce zero direct or transitive NuGet vulnerabilities (`dotnet list package --vulnerable --include-transitive --format json` failing the build on any finding), 40-character commit-SHA GitHub Action pinning, and GitHub CodeQL / Microsoft Security DevOps static analysis.
 
 ---
 
@@ -61,7 +61,7 @@ The following defensive invariants define the security perimeter of the library:
 | **Replay Attacks** | Capturing valid webhook requests over the public internet and replaying them to duplicate state changes. | Strict timestamp tolerance window (`TimestampTolerance`, default: 5 minutes) evaluated against `TimeProvider`, combined with `IWebhookReplayDetector`. |
 | **Server-Side Request Forgery (SSRF)** | Malicious webhook target URLs targeting AWS/GCP metadata endpoints (`169.254.169.254`), loopback (`127.0.0.1`), or private subnets (RFC 1918). | Zero-trust IP validation and DNS resolution defense via `SafeSocketsHttpHandlerFactory` and `EricksonLopez.Security.Network`, neutralizing DNS rebinding TOCTOU attacks. |
 | **Algorithmic Complexity DoS** | Malicious HTTP requests providing hundreds of space-delimited signatures to force high CPU hashing loops. | Hard ceiling of 5 candidate tokens per signature header in `WebhookValidator`. Excess candidates trigger immediate rejection. |
-| **Unbounded Remote Response Buffering** | Remote webhook targets returning gigabyte-sized infinite response streams to exhaust sender memory. | `WebhookSender` dispatches requests using `HttpCompletionOption.ResponseHeadersRead` and disposes `HttpResponseMessage` immediately without buffering the response body. |
+| **Unbounded Remote Response Buffering** | Remote webhook targets returning gigabyte-sized infinite response streams to exhaust sender memory. | `WebhookSender` dispatches requests using `HttpCompletionOption.ResponseHeadersRead`, skips body reads on 2xx responses, and caps diagnostic error snippet reads on non-2xx responses to at most 512 bytes before disposing `HttpResponseMessage`. |
 | **Memory Exhaustion via DLQ Flooding** | Adversaries generating high-volume failures to exhaust in-memory dead-letter queue storage. | `InMemoryWebhookDeadLetterSink` enforces a strict bounded capacity (default: 1,000 items) with an atomic `DropOldest` eviction policy under pressure. Production workloads are instructed to use `RedisWebhookDeadLetterSink`. |
 | **Stream Drain in ASP.NET Core** | Pre-reading `HttpRequest.Body` for HMAC validation destroying downstream model binding streams. | `WebhookReceiverMiddleware` activates `request.EnableBuffering()` and resets `Body.Position = 0` on completion. |
 | **Secret Leaks in Logs & Dumps** | Accidentally serializing plain-text webhook secrets in logs or APM diagnostics. | `WebhookSecret` record struct explicitly overrides `ToString()` to return `"[REDACTED]"`. |

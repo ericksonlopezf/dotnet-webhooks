@@ -1,34 +1,40 @@
 {
-  "$schema": "https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/master/docs/guide/reports.md",
-  "SchemaVersion": "1.0",
-  "GeneratedAt": "2026-09-08T00:00:00Z",
-  "Description": "Canonical zero-allocation and latency performance baseline for dotnet-webhooks",
-  "ZeroAllocPattern": "^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*)",
-  "Benchmarks": {
-    "EnqueueAsync": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "SendAsync_Success": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "ComputeSignature_SmallPayload": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "ComputeSignature_MediumPayload": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "VerifySignature_ConstantTime": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    }
-  }
+    "$schema":  "https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/master/docs/guide/reports.md",
+    "SchemaVersion":  "1.0",
+    "GeneratedAt":  "2026-12-12T23:20:00Z",
+    "Hardware":  "12th Gen Intel Core i7-12700K 3.60GHz (.NET 10.0.14 X64 RyuJIT x86-64-v3)",
+    "Description":  "Empirical BenchmarkDotNet v0.15.8 zero-allocation and latency baseline for dotnet-webhooks v2.0.0",
+    "ZeroAllocPattern":  "^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*)",
+    "Benchmarks":  {
+                       "EnqueueAsync":  {
+                                            "MeanNs":  36.86,
+                                            "AllocatedBytes":  0,
+                                            "ZeroAlloc":  true
+                                        },
+                       "SendAsync_Success":  {
+                                                 "MeanNs":  2212.8,
+                                                 "AllocatedBytes":  2064,
+                                                 "ZeroAlloc":  false
+                                             },
+                       "ComputeSignature_SmallPayload":  {
+                                                             "MeanNs":  1044.42,
+                                                             "AllocatedBytes":  816,
+                                                             "ZeroAlloc":  false
+                                                         },
+                       "ComputeSignature_MediumPayload":  {
+                                                              "MeanNs":  3129.11,
+                                                              "AllocatedBytes":  3272,
+                                                              "ZeroAlloc":  false
+                                                          },
+                       "VerifySignature_ConstantTime":  {
+                                                            "MeanNs":  1069.12,
+                                                            "AllocatedBytes":  88,
+                                                            "ZeroAlloc":  false
+                                                        },
+                       "VerifySignature_Span_ZeroAlloc":  {
+                                                              "MeanNs":  1124.27,
+                                                              "AllocatedBytes":  0,
+                                                              "ZeroAlloc":  true
+                                                          }
+                   }
 }

@@ -1,7 +1,7 @@
 # ADR-011: Outbound Resilience Delegation via Microsoft.Extensions.Http.Resilience
 
 ## Status
-Accepted
+Accepted (Amended — Authority-Partitioned Circuit Breakers via `SelectPipelineByAuthority()`, Timeout Decoupling & Dynamic Attempt Tracking)
 
 ## Date
 2026-09-13
@@ -11,25 +11,23 @@ In early architectural iterations (ratified under Invariant 3 of ADR-002), `Webh
 
 While this kept `WebhookSender` self-contained for standalone instantiation, it introduced significant architectural drawbacks in enterprise environments:
 1. **Coupling to Transport Mechanics**: Embedding retry loops, backoff delays, and thread sleep/delay cycles inside the domain dispatcher violated Single Responsibility and prevented integration with standard .NET platform resilience pipelines.
-2. **Duplication of Resilience Standards**: .NET 8+ and modern cloud architectures standardize on `Microsoft.Extensions.Http.Resilience` (backed by Polly v8), providing battle-tested rate-limiting, circuit breakers, hedging, and telemetry.
+2. **Duplication of Resilience Standards**: .NET 8+ and modern cloud architectures standardize on `Microsoft.Extensions.Http.Resilience` (backed by Polly v8), providing standardized rate-limiting, circuit breakers, hedging, and telemetry.
 3. **Double Retries and Resource Saturation**: When combined with an `HttpClient` configured in application DI pipelines that also had retry policies attached, internal retries in `WebhookSender` caused multiplicative retry storms against downstream endpoints.
 4. **Cancellation and Resource Leaks**: Managing multiple asynchronous delays and socket lifetimes internally complicated cancellation token propagation and clean resource disposal.
 
 ## Decision
 We formally amend Invariant 3 of ADR-002 and adopt platform-native resilience delegation:
 
-1. **Pure Single-Attempt Dispatcher**:
-   - `WebhookSender.SendAsync` executes exactly **one** HTTP request per invocation (`Attempts = 1`).
-   - It captures the immediate response or transport error, validates payload limits, executes SSRF preflight, computes cryptographic signatures, and records execution metrics into `WebhookDeliveryResult`.
-   - If the delivery fails terminally, it routes the envelope to `IWebhookDeadLetterSink` (if configured) and returns a typed `Result<WebhookDeliveryResult>.Failure(WebhookErrors.DeliveryFailed(...))`.
+1. **Single-Invocation Dispatcher with Accurate Resilience Attempt Tracking**:
+   - `WebhookSender.SendAsync` issues a single logical `_httpClient.SendAsync` call per invocation without nested application-level retry loops, attaching a pooled Polly `ResilienceContext` to track the exact number of underlying resilience attempts (`Attempts` populated dynamically from `OnRetry`, defaulting to `1` when no retries occur).
+   - It validates URL/metadata invariants, executes SSRF preflight, computes cryptographic signatures, optionally propagates W3C `traceparent`/`tracestate` when `WebhookSenderOptions.PropagateTraceContext` is enabled, and records execution metrics into `WebhookDeliveryResult`.
+   - If delivery fails terminally after exhausting resilience retries (or on non-retryable HTTP 3xx/4xx responses), it routes the sanitized envelope to `IWebhookDeadLetterSink` and returns `Result<WebhookDeliveryResult>.Failure(WebhookErrors.DeliveryFailed(...))` (or `WebhookErrors.Timeout(...)` when overall timeout expires).
 
-2. **Delegation to Polly via `AddStandardResilienceHandler`**:
-   - In standard dependency injection environments, `services.AddWebhooks()` registers the underlying `HttpClient` using `AddStandardResilienceHandler()`.
-   - The resilience pipeline manages:
-     - Rate-limit handling (`HTTP 429` backoffs and upstream delay windows).
-     - Bounded exponential backoff with jitter on transient failures (`HTTP 5xx`, `HTTP 408`, connection drops).
-     - Circuit breaker mechanics to prevent saturating failing external partners.
-     - Overall and per-attempt timeout enforcement.
+2. **Authority-Partitioned Resilience Delegation via `AddStandardResilienceHandler` & `SelectPipelineByAuthority()`**:
+   - In standard dependency injection environments, `services.AddWebhooks()` configures the named `HttpClient` with `AddStandardResilienceHandler()` partitioned per destination host authority via `.SelectPipelineByAuthority()`.
+   - **Noisy-Neighbor Isolation**: Partitioning resilience pipelines by destination authority (`scheme://host:port`) ensures that a failing or rate-limited external subscriber (`partner-a.example.com`) trips only its own circuit breaker and never blocks outbound deliveries to healthy subscribers (`partner-b.example.com`).
+   - **Timeout Decoupling (`WH-RETRY-002`)**: `WebhookSenderOptions.AttemptTimeout` (aliased by `Timeout`, default `10s`) governs each individual HTTP attempt inside Polly (`AttemptTimeout.Timeout`), whereas `WebhookSenderOptions.TotalTimeout` (optional; defaults to Polly's `TotalRequestTimeout`) governs the cumulative multi-retry budget across backoff delays without prematurely aborting active retry sequences.
+   - **`Retry-After` Backoff Honor (`WH-RETRY-003`)**: `DelayGenerator` parses RFC 9110 `Retry-After` delta-seconds and HTTP-date headers on `HTTP 429` and `HTTP 503` responses (capped at 5 minutes), falling back to decorrelated exponential backoff with jitter.
 
 3. **Standalone Factory Integrity**:
    - For non-DI consumers using `WebhookSender.CreateSafeSender()`, `WebhookSender` leverages `SafeSocketsHttpHandlerFactory` to guarantee SSRF protection at the socket layer. Standalone consumers retain full control over external retry wrappers.

@@ -13,10 +13,6 @@ using Xunit;
 
 namespace EricksonLopez.Webhooks.Tests;
 
-/// <summary>
-/// Empirical adversarial evidence tests for the Mega-Audit of EricksonLopez.Webhooks.
-/// Every test directly reproduces an observed vulnerability, architectural defect, or API design flaw.
-/// </summary>
 public sealed class AdversarialEvidenceTests
 {
     private const string SensitiveSecret = "whsec_super_secret_production_key_abcdef123456";
@@ -185,7 +181,7 @@ public sealed class AdversarialEvidenceTests
     {
         // EVIDENCE: The split enum design ensures AutoDetect cannot be assigned to sender protocol.
         var senderValues = Enum.GetValues<WebhookSenderProtocol>();
-        senderValues.Should().HaveCount(2).And.NotContain((WebhookSenderProtocol)2); // No AutoDetect
+        senderValues.Should().HaveCount(3).And.NotContain((WebhookSenderProtocol)2); // No AutoDetect
     }
 
     [Fact]

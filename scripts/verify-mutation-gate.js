@@ -13,7 +13,8 @@ function loadThresholds(rootDir = process.cwd()) {
   try {
     const configPath = path.join(rootDir, 'stryker-config.json');
     if (fs.existsSync(configPath)) {
-      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      const rawContent = fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '');
+      const config = JSON.parse(rawContent);
       const thresholds = config['stryker-config']?.thresholds || config.thresholds || {};
       return {
         high: thresholds.high ?? 100,

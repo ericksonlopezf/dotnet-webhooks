@@ -1,4 +1,4 @@
-# Architecture Guide — EricksonLopez.Webhooks
+﻿# Architecture Guide — EricksonLopez.Webhooks
 
 This document describes the internal architecture, design principles, layer topology, interaction sequence diagrams, and delivery state machines of `EricksonLopez.Webhooks`.
 
@@ -10,6 +10,7 @@ This document describes the internal architecture, design principles, layer topo
 graph TD
     subgraph Consumers ["Application / Consumer Layer"]
         App["ASP.NET Core Web App / Minimal APIs"]
+        GatewayEndpoint["Payment & Messaging Callback Endpoints"]
         Worker["Transactional Outbox Dispatcher Worker"]
     end
 
@@ -20,27 +21,40 @@ graph TD
         OptionsRx["WebhookReceiverOptions"]
     end
 
+    subgraph PaymentGateways ["EricksonLopez.Webhooks.PaymentGateways"]
+        SchemeContract["IWebhookSignatureScheme"]
+        HmacSchemes["Stripe / CardNet / Azul / MetaWhatsApp"]
+        RsaSchemes["PayPal / BinancePay (RSA-SHA256)"]
+    end
+
     subgraph Core ["EricksonLopez.Webhooks (Core Engine)"]
         Sender["WebhookSender (IWebhookSender)"]
         Signer["WebhookSigner"]
-        Headers["WebhookHeaders"]
+        Verifier["TimestampedWebhookVerifier (ITimestampedWebhookVerifier)"]
+        Headers["WebhookHeaders (EricksonLopez / Standard / Dgii)"]
         Secret["WebhookSecret"]
         Msg["WebhookMessage & WebhookPayload"]
         Diagnostics["WebhookDiagnostics (ActivitySource & Meter)"]
-        Errors["WebhookErrors (Result<T>)"]
+        Errors["WebhookErrors (Result Pattern)"]
         DLQContract["IWebhookDeadLetterSink"]
         ReplayContract["IWebhookReplayDetector"]
         SafeHandler["SafeSocketsHttpHandlerFactory"]
     end
 
     subgraph Infrastructure ["EricksonLopez.Webhooks.Redis (Provider)"]
-        RedisDLQ["RedisWebhookDeadLetterSink"]
-        RedisReplay["RedisWebhookReplayDetector"]
+        RedisDLQ["RedisWebhookDeadLetterSink (Atomic Lua)"]
+        RedisReplay["RedisWebhookReplayDetector (Tenant-Scoped)"]
         RedisEnvelope["DeadLetterEnvelope & DeadLetterJsonContext"]
     end
 
     App --> Filter
     App --> Middleware
+    GatewayEndpoint --> SchemeContract
+    SchemeContract --> HmacSchemes
+    SchemeContract --> RsaSchemes
+    HmacSchemes --> Verifier
+    HmacSchemes --> Signer
+    Verifier --> Signer
     Filter --> Validator
     Middleware --> Validator
     Validator --> Signer
@@ -113,27 +127,27 @@ sequenceDiagram
     
     Validator->>Validator: 1. Verify Content-Length <= MaxPayloadSizeBytes
     alt Size Limit Exceeded
-        Validator-->>Filter: Result.Failure(WebhookErrors.PayloadTooLarge)
+        Validator-->>Filter: Result.Failure(WebhookValidator.PayloadTooLarge)
         Filter-->>Client: HTTP 413 Payload Too Large
     else Size Valid
         Validator->>Validator: 2. Verify Timestamp Freshness vs TimeProvider
         alt Clock Skew > TimestampTolerance
-            Validator-->>Filter: Result.Failure(WebhookErrors.SecurityViolation)
+            Validator-->>Filter: Result.Failure(WebhookValidator.TimestampExpired)
             Filter-->>Client: HTTP 401 Unauthorized
         else Timestamp Fresh
-            Validator->>Signer: VerifySignatureAsync(keys, timestamp, stream, signature)
+            Validator->>Signer: VerifySignatureWithDigestAsync(keys, timestamp, stream, signature)
             alt Signature Mismatch (FixedTimeEquals == false)
                 Signer-->>Validator: false
-                Validator-->>Filter: Result.Failure(WebhookErrors.SecurityViolation)
+                Validator-->>Filter: Result.Failure(WebhookValidator.InvalidSignature)
                 Filter-->>Client: HTTP 401 Unauthorized
             else Signature Valid
                 Signer-->>Validator: true
-                Validator->>Replay: TryRecordAsync(webhookId)
+                Validator->>Replay: TryRecordAsync(macKey and deliveryId)
                 alt Replay Detected (ID Already Processed)
                     Replay-->>Validator: false
-                    Validator-->>Filter: Result.Failure(WebhookErrors.SecurityViolation)
+                    Validator-->>Filter: Result.Failure(WebhookValidator.ReplayDetected)
                     Filter-->>Client: HTTP 401 Unauthorized
-                else ID Unique & Accepted
+                else ID Unique and Accepted
                     Replay-->>Validator: true
                     Validator-->>Filter: Result.Success(true)
                     Filter->>Endpoint: next(context)
@@ -178,8 +192,9 @@ stateDiagram-v2
 | Architectural Layer | Core Components | Primary Invariants & Responsibilities | Next Transition Layer |
 |---|---|---|---|
 | **Ingress Filtering** | `WebhookReceiverMiddleware`, `WebhookEndpointFilter` | Intercept incoming requests on protected routes. Activate non-destructive request body buffering (`request.EnableBuffering()`). | Delegates HTTP context to `IWebhookValidator`. |
-| **Cryptographic Validation** | `WebhookValidator`, `WebhookSigner` | Enforce payload size limits, verify timestamp drift against `TimeProvider`, and evaluate HMAC signatures with constant-time `FixedTimeEquals`. | On valid signature, evaluates idempotency in `IWebhookReplayDetector`. |
-| **Anti-Replay Protection** | `InMemoryWebhookReplayDetector`, `RedisWebhookReplayDetector` | Atomically record unique message identifiers (`webhook-id` / `X-Webhook-Delivery-Id`) with time-to-live matching tolerance window. | If ID is unique, executes downstream application route delegate. |
-| **Outbound Dispatch** | `WebhookSender`, `SafeSocketsHttpHandlerFactory` | Preflight URL authorization, socket-level IP validation against SSRF / DNS rebinding, delegated Polly resilience pipeline. | If delivery fails terminally, routes envelope to DLQ contract. |
-| **Dead-Letter Escalation** | `IWebhookDeadLetterSink`, `RedisWebhookDeadLetterSink` | Non-destructive escalation of unrecoverable delivery failures into persistent storage (Redis Lists). | Terminal state; available for operational auditing and replay tooling. |
+| **Cryptographic Validation** | `WebhookValidator`, `WebhookSigner`, `TimestampedWebhookVerifier` | Enforce payload size limits, verify timestamp drift against `TimeProvider`, and evaluate HMAC signatures (`EricksonLopez`, `Standard`, `Dgii`) with constant-time `FixedTimeEquals`. | On valid signature, evaluates idempotency in `IWebhookReplayDetector`. |
+| **Provider-Pinned Gateways** | `IWebhookSignatureScheme` (`Stripe`, `CardNet`, `Azul`, `PayPal`, `BinancePay`, `MetaWhatsApp`) | Verify third-party payment and messaging provider webhooks using pinned HMAC-SHA256 or RSA-SHA256 PKCS#1 v1.5 schemes without algorithm negotiation (`ADR-012`). | Returns `Result` to payment/messaging endpoint handler. |
+| **Anti-Replay Protection** | `InMemoryWebhookReplayDetector`, `RedisWebhookReplayDetector` | Atomically record tenant-scoped message identifiers (or deterministic synthetic keys) with `2 * TimestampTolerance` retention (`ADR-009`). | If ID is unique, executes downstream application route delegate. |
+| **Outbound Dispatch** | `WebhookSender`, `SafeSocketsHttpHandlerFactory` | Preflight URL authorization, socket-level IP validation against SSRF / DNS rebinding (`ADR-010`), authority-partitioned Polly resilience pipeline (`SelectPipelineByAuthority()`, `ADR-011`). | If delivery fails terminally, routes envelope to DLQ contract. |
+| **Dead-Letter Escalation** | `IWebhookDeadLetterSink`, `RedisWebhookDeadLetterSink` | Non-destructive escalation of unrecoverable delivery failures into bounded persistent storage (atomic Lua `RPUSH` + `LTRIM` + `EXPIRE` with query-string redaction). | Terminal state; available for operational auditing and replay tooling. |
 | **Telemetry & Observability** | `WebhookDiagnostics` | BCL-native W3C `ActivitySource` distributed tracing (`webhook.send`) and `Meter` counters/histograms. Zero allocations when detached. | Consumed by OpenTelemetry OTLP / Prometheus exporters. |

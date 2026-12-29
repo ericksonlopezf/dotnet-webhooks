@@ -9,6 +9,16 @@ namespace EricksonLopez.Webhooks;
 /// <summary>
 /// Defines outbound webhook delivery capabilities with cryptographic signing and automated retry management.
 /// </summary>
+/// <remarks>
+/// <para>Distributed Systems Invariants:</para>
+/// <list type="bullet">
+///   <item><term>Preconditions</term><description><see cref="WebhookMessage.TargetUrl"/> must be an absolute HTTPS URI (unless <see cref="WebhookSenderOptions.DangerousAllowInsecureHttp"/> is enabled), <see cref="WebhookMessage.EventId"/> must be a non-empty idempotency key, and payload size must not exceed <see cref="WebhookSenderOptions.MaxPayloadSizeBytes"/>.</description></item>
+///   <item><term>Consistency Boundary</term><description>Delivery provides <c>at-least-once</c> HTTP dispatch semantics across Polly retry attempts; it does not provide distributed <c>exactly-once</c> delivery across network partitions without consumer-side deduplication using <see cref="WebhookMessage.EventId"/>.</description></item>
+///   <item><term>Failure Model</term><description>Transient 5xx, 408, 429, and network failures are retried per authority-partitioned resilience policy with fresh per-attempt HMAC timestamps; terminal failures (exhausted retries, non-retryable 4xx, or timeouts) escalate to <see cref="IWebhookDeadLetterSink"/> and return a <see cref="Result{TValue}"/> failure; SSRF policy violations fail fast without DLQ escalation.</description></item>
+///   <item><term>Temporal &amp; Lease Semantics</term><description>Per-attempt timeouts (<see cref="WebhookSenderOptions.AttemptTimeout"/>) and total pipeline ceilings (<see cref="WebhookSenderOptions.TotalTimeout"/>) bound execution; retry attempts refresh signature timestamps via <see cref="TimeProvider"/>.</description></item>
+///   <item><term>Safety vs. Liveness</term><description>Socket-level SSRF validation (<c>ConnectCallback</c>) unconditionally prioritizes safety (blocking private/IMDS ranges); liveness under slow or failing subscribers is bounded by authority-isolated circuit breakers.</description></item>
+/// </list>
+/// </remarks>
 public interface IWebhookSender
 {
     /// <summary>

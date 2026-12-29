@@ -3,7 +3,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFrameworks>net10.0;net9.0;net8.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Description>Performance benchmarks and memory allocation budgets for EricksonLopez.Webhooks.</Description>
     <IsPackable>false</IsPackable>
   </PropertyGroup>

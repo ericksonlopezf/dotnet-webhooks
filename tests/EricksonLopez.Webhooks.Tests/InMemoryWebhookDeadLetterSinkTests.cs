@@ -98,6 +98,19 @@ public sealed class InMemoryWebhookDeadLetterSinkTests
     }
 
     [Fact]
+    public async Task EnqueueAsync_NullLastResult_ThrowsArgumentNullException()
+    {
+        var sink = new InMemoryWebhookDeadLetterSink();
+        var url = new Uri("https://example.com/webhook");
+        var payload = new WebhookPayload("del-1", "test", "{}", DateTimeOffset.UtcNow);
+
+        var act = () => sink.EnqueueAsync(url, payload, null!);
+
+        (await act.Should().ThrowAsync<ArgumentNullException>())
+            .WithParameterName("lastResult");
+    }
+
+    [Fact]
     public async Task EnqueueAsync_ConcurrentWriters_PreservesAllItemsAndCount()
     {
         var sink = new InMemoryWebhookDeadLetterSink();
@@ -138,7 +151,7 @@ public sealed class InMemoryWebhookDeadLetterSinkTests
     }
 
     [Fact]
-    public void InMemoryWebhookDeadLetterSink_ImplementsInterface()
+    public void InMemoryWebhookDeadLetterSink_Instance_ImplementsInterface()
     {
         var sink = new InMemoryWebhookDeadLetterSink();
 

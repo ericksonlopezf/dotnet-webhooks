@@ -9,39 +9,38 @@ Comprehensive architectural reference for build engineering, continuous integrat
 ```mermaid
 graph TD
     subgraph Triggers ["Event Triggers"]
-        PR["Pull Request<br/>(main, release/**)"]
+        PR["Pull Request (main, release/**)"]
         PushMain["Push to main"]
-        Tag["Push Git Tag<br/>(v*.*.*)"]
-        Cron["Scheduled Cron<br/>(Nightly / Weekly)"]
+        Tag["Push Git Tag (v*.*.*)"]
+        Cron["Scheduled Cron (Nightly / Weekly)"]
         Manual["workflow_dispatch"]
     end
 
     subgraph FastGates ["PR & Fast Quality Gates"]
-        Comp["scripts/validate-compliance.ps1"]
+        Comp["scripts/verify-compliance.ps1"]
         Fmt["dotnet format --verify-no-changes"]
         BuildRel["dotnet build (Release, TreatWarningsAsErrors)"]
-        UnitTests["dotnet test (Multi-TFM: net8.0, net9.0, net10.0)"]
-        PackCheck["dotnet pack (Packaging Validation)"]
-        PRMutation["Targeted Stryker Mutation Gate (Core >= 95%)"]
+        UnitTests["dotnet test (.NET 10.0 LTS: net10.0)"]
+        PackCheck["dotnet pack (4-Package Validation)"]
+        PRMutation["Affected-Package Stryker Mutation Gate (>= 95%)"]
         PRBench["Benchmark Regression Gate (<= 5% regression vs baseline)"]
-        AotSmokeFast["Native AOT Smoke Test (aot-smoke-test.yml)"]
+        AotSmokeFast["Native AOT Showcase Publish & Smoke Run (aot-smoke-test.yml)"]
     end
 
     subgraph DeepQuality ["Main CI & Nightly Deep Gates"]
-        FullCov["Coverlet Code Coverage (Cobertura report artifact)"]
-        FullMutation["Full Stryker Matrix (Core, AspNetCore, Redis >= 95%)"]
-        CodeQL["GitHub CodeQL Static Security Scan"]
-        DepAudit["NuGet Dependency Vulnerability Audit"]
+        FullCov["Coverlet Code Coverage + SonarQube Scan"]
+        FullMutation["Full 4-Package Stryker Matrix (>= 95%)"]
+        CodeQL["GitHub CodeQL + Deterministic Vulnerability Audit"]
         MultiOS["Cross-Platform Matrix (Ubuntu, Windows, macOS)"]
-        AotSmoke["Native AOT Compilation Guard (Linux-x64 Publish)"]
+        AotSmoke["Nightly Native AOT Showcase Execution"]
     end
 
-    subgraph ReleaseGate ["Publish Pipeline"]
-        VerifyMut["Evaluate Mutation Quality Gate on main (verify-mutation-gate.js)"]
+    subgraph ReleaseGate ["Trusted Publish Pipeline"]
+        VerifyMut["Evaluate Mutation Quality Gate (verify-mutation-gate.js)"]
         ConditionalStryker["Run Stryker Mutation Gate (if needed)"]
-        RestoreSNK["Restore Strong Name Key (EricksonLopez.snk from SNK_KEY)"]
-        PackRel["dotnet pack Release Packages"]
-        NuGetPush["Push to NuGet Gallery (NUGET_API_KEY)"]
+        PackRel["dotnet pack 4 Release Packages (.nupkg + .snupkg)"]
+        Attest["Sigstore SLSA Build Provenance Attestation"]
+        NuGetPush["NuGet OIDC Trusted Publishing Push"]
     end
 
     PR --> Comp --> Fmt --> BuildRel --> UnitTests --> PackCheck --> PRMutation
@@ -50,10 +49,9 @@ graph TD
     PushMain --> FullCov --> FullMutation
     PushMain --> AotSmokeFast
     Cron --> CodeQL
-    Cron --> DepAudit
     Cron --> MultiOS
     Cron --> AotSmoke
-    Tag --> VerifyMut --> ConditionalStryker --> RestoreSNK --> PackRel --> NuGetPush
+    Tag --> VerifyMut --> ConditionalStryker --> PackRel --> Attest --> NuGetPush
     Manual --> ReleaseGate
 ```
 
@@ -61,67 +59,62 @@ graph TD
 
 ## 2. GitHub Actions Workflows Catalog
 
-The repository maintains **8 specialized workflows** under `.github/workflows/`:
+The repository maintains **10 specialized workflows** under `.github/workflows/`, with 100% of external GitHub Actions pinned to verified 40-character commit SHAs:
 
-| Workflow File | Name | Triggers | Primary Objectives & Gates | Secrets Required | Artifacts Produced |
+| Workflow File | Name | Triggers | Primary Objectives & Gates | Secrets / Auth | Artifacts Produced |
 |---|---|---|---|:---:|---|
-| [`main.yml`](../.github/workflows/main.yml) | Main Continuous Integration & Quality Gates | `push: [main]` | Multi-TFM build, Coverlet code coverage collection, package creation, and full Stryker mutation matrix (break at 95%). | None | `code-coverage-reports`, `nuget-packages`, `stryker-report-*` |
-| [`pr-checks.yml`](../.github/workflows/pr-checks.yml) | PR Fast Checks & Compliance | `pull_request: [main, release/**]` | Repository compliance audit (`validate-compliance.ps1`), code format verification, build, unit test execution, and targeted Stryker mutation gate on Core. | None | None |
-| [`publish.yml`](../.github/workflows/publish.yml) | Publish NuGet Packages | `push: tags [v*.*.*]`, `workflow_dispatch` | Validates mutation gate on `main` via JavaScript evaluation, conditionally runs Stryker, restores Strong Name Key (`SNK_KEY`), packs Release, and pushes packages to NuGet Gallery. | `SNK_KEY`, `NUGET_API_KEY` | Release packages |
-| [`security-scan.yml`](../.github/workflows/security-scan.yml) | Security & Vulnerability Analysis | `push: [main]`, `pull_request: [main]`, `schedule: [0 4 * * 1]` | GitHub CodeQL static code analysis (C#) and NuGet transitive dependency vulnerability audit (`dotnet list package --vulnerable`). | None | CodeQL security alerts |
-| [`benchmark-regression-gate.yml`](../.github/workflows/benchmark-regression-gate.yml) | Benchmark Regression Gate | `pull_request: [main, develop]`, `workflow_dispatch` | Restores SNK, compiles in Release, executes BenchmarkDotNet harness, and evaluates regression against `baseline.json` (max 5% latency regression). | `SNK_KEY` | `pr-benchmark-results-*` |
-| [`mutation-testing.yml`](../.github/workflows/mutation-testing.yml) | Mutation Testing (Stryker) | `pull_request: [main]`, `push: [main]`, `schedule: [0 3 * * *]`, `workflow_call` | Matrix execution across Core, AspNetCore, and Redis with configurable mutation levels (Basic, Standard, Advanced). | Inherited | `stryker-report-*` |
-| [`nightly.yml`](../.github/workflows/nightly.yml) | Nightly Deep Audit & Ecosystem Validation | `schedule: [0 3 * * *]`, `workflow_dispatch` | Cross-platform build/test matrix across Ubuntu, Windows, and macOS, plus Native AOT Linux-x64 compilation smoke test. | None | None |
-| [`aot-smoke-test.yml`](../.github/workflows/aot-smoke-test.yml) | Native AOT Smoke Test | `push: [main]`, `pull_request: [main]` | Native AOT compilation smoke test publishing `samples/EricksonLopez.Webhooks.Sample` on `linux-x64` with `PublishAot=true`. | None | None |
+| [`main.yml`](../.github/workflows/main.yml) | Main Continuous Integration & Quality Gates | `push: [main]` | `.NET 10.0 LTS` (`net10.0`) build, Coverlet coverage, dynamic `VersionPrefix` SonarScanner analysis, and Codecov upload. | `SONAR_TOKEN`, `CODECOV_TOKEN`, `GITHUB_TOKEN` | `code-coverage-reports`, `nuget-packages` |
+| [`pr-checks.yml`](../.github/workflows/pr-checks.yml) | PR Fast Checks & Compliance | `pull_request: [main, release/**]` | Repository compliance audit (`verify-compliance.ps1`), link validation, formatting check, `.NET 10.0 LTS` unit tests, and affected-package Stryker mutation gate (`detect-affected-projects.ps1`). | None | None |
+| [`repo-compliance.yml`](../.github/workflows/repo-compliance.yml) | Repository Compliance & Quality Gate | `push: [main]`, `pull_request: [main]`, `workflow_dispatch` | Enforces `verify-compliance.ps1`, `-warnaserror` Release build, `dotnet format --verify-no-changes`, unit tests, and package validation. | None | None |
+| [`publish.yml`](../.github/workflows/publish.yml) | Publish NuGet Packages | `push: tags [v*.*.*]`, `workflow_dispatch` | Evaluates mutation gate, runs `.NET 10.0 LTS` (`net10.0`) tests, packs all 4 packages (`Webhooks`, `AspNetCore`, `Redis`, `PaymentGateways`), signs assemblies with `SNK_KEY`, generates Sigstore SLSA provenance attestations, and publishes via NuGet OIDC Trusted Publishing. | `SNK_KEY`, `CODECOV_TOKEN`, OIDC (`id-token: write`) | 4 `.nupkg` + 4 `.snupkg` + GitHub Release |
+| [`release-please.yml`](../.github/workflows/release-please.yml) | Release Please | `push: [main]` | Automates Semantic Versioning release PRs and synchronizes `VersionPrefix` in `Directory.Build.props` and `CHANGELOG.md`. | Default `GITHUB_TOKEN` | Release PRs & Git tags |
+| [`security-scan.yml`](../.github/workflows/security-scan.yml) | Security & Vulnerability Analysis | `push: [main]`, `pull_request: [main]`, `schedule: [0 4 * * 1]` | GitHub CodeQL static analysis, Microsoft Security DevOps SARIF scan, and deterministic JSON NuGet transitive vulnerability gate (`exit 1` on any vulnerable package). | None | CodeQL & MSDO SARIF alerts |
+| [`benchmark-regression-gate.yml`](../.github/workflows/benchmark-regression-gate.yml) | Benchmark Regression Gate | `pull_request: [main, develop]`, `workflow_dispatch` | Compiles in Release, executes BenchmarkDotNet harness, and enforces `verify-benchmark-gate.ps1 -FailOnMissingReports` against `baseline.json` (max 5% latency regression). | None | `pr-benchmark-results-*` |
+| [`mutation-testing.yml`](../.github/workflows/mutation-testing.yml) | Mutation Testing (Stryker) | `push: [main]`, `schedule: [0 3 * * *]`, `workflow_dispatch`, `workflow_call` | Affected-package or full 4-package Stryker.NET matrix (`Core`, `AspNetCore`, `Redis`, `PaymentGateways`) recording commit status checks (`statuses: write`, `contents: read`). | `GITHUB_TOKEN` | `stryker-report-*` |
+| [`nightly.yml`](../.github/workflows/nightly.yml) | Nightly Deep Audit & Ecosystem Validation | `schedule: [0 3 * * *]`, `workflow_dispatch` | Cross-platform build/test matrix across Ubuntu, Windows, and macOS, plus Native AOT Linux-x64 Showcase publish and `--all` execution. | None | None |
+| [`aot-smoke-test.yml`](../.github/workflows/aot-smoke-test.yml) | Native AOT Smoke Test | `push: [main]`, `pull_request: [main]` | Publishes `samples/EricksonLopez.Webhooks.Showcase/EricksonLopez.Webhooks.Showcase.csproj` on `linux-x64` with `PublishAot=true -p:TreatWarningsAsErrors=true` and executes `./aot-out/EricksonLopez.Webhooks.Showcase --all`. | None | None |
 
 ---
 
 ## 3. Detailed Workflow Specifications
 
 ### A. `main.yml` (Continuous Integration)
-- **Environment**: `ubuntu-latest`, .NET SDKs `8.0.x`, `9.0.x`, `10.0.x`.
-- **Jobs**:
-  1. `build-and-test`: Restores `EricksonLopez.Webhooks.slnx`, builds in `Release` configuration (`--no-restore`), runs tests with Coverlet collector (`--settings coverlet.runsettings --collect:"XPlat Code Coverage"`), packs Release binaries, and uploads coverage Cobertura XML and `.nupkg` artifacts.
-  2. `mutation-matrix`: Installs `dotnet-stryker` global tool and executes full mutation testing across `tests/EricksonLopez.Webhooks.Tests` and `tests/EricksonLopez.Webhooks.AspNetCore.Tests` with `--concurrency 2 --break-at 95`.
+- **Environment**: `ubuntu-latest`, .NET SDK `10.0.x` (`.NET 10.0 LTS`).
+- **Execution**: Extracts `<VersionPrefix>` dynamically from `Directory.Build.props` for SonarScanner tracking, compiles `EricksonLopez.Webhooks.slnx` in `Release` mode with `TreatWarningsAsErrors=true`, runs `net10.0` tests with Coverlet Cobertura collection, and uploads coverage reports.
 
 ### B. `pr-checks.yml` (Pull Request Fast Gate)
-- **Environment**: `ubuntu-latest`, .NET SDKs `8.0.x`, `9.0.x`, `10.0.x`.
+- **Environment**: `ubuntu-latest`, .NET SDK `10.0.x` (`.NET 10.0 LTS`).
 - **Jobs**:
-  1. `compliance-and-build`: Executes `./scripts/validate-compliance.ps1`, checks formatting via `dotnet format --verify-no-changes`, compiles with `TreatWarningsAsErrors=true`, executes unit tests, and validates packability.
-  2. `targeted-mutation-gate`: Uses GitHub Actions cache (`actions/cache@v4`) for Stryker baselines and executes targeted mutation testing on Core engine with `--break-at 95`.
+  1. `compliance-and-build`: Executes `./scripts/verify-compliance.ps1`, `./scripts/validate-links.ps1`, `dotnet format --verify-no-changes`, `net10.0` unit tests, and `dotnet pack` validation.
+  2. `targeted-mutation-gate`: Computes affected packages via `./scripts/detect-affected-projects.ps1` and executes `dotnet stryker` on every affected package configuration (`--break-at 95`).
 
-### C. `publish.yml` (Release Pipeline)
-- **Environment**: `ubuntu-latest`, permissions: `contents: read`, `id-token: write`.
+### C. `publish.yml` (OIDC Trusted Release Pipeline)
+- **Environment**: `ubuntu-latest`, permissions: `contents: write`, `id-token: write`, `attestations: write`, `actions: read`.
 - **Triggers**: Git tags matching `v*.*.*` or manual `workflow_dispatch`.
 - **Step Breakdown**:
-  1. `mutation-gate-check`: Runs `./scripts/verify-mutation-gate.js` via `actions/github-script@v7` to inspect recent commit statuses and determine whether Stryker verification on `main` passed.
-  2. `stryker-gate`: Conditional job invoked via `uses: ./.github/workflows/mutation-testing.yml` if mutation gate needs execution.
-  3. `publish`: Decodes `SNK_KEY` secret into `EricksonLopez.snk`, restores dependencies, packs release packages (`dotnet pack EricksonLopez.Webhooks.slnx -c Release`), and pushes `.nupkg` artifacts to `https://api.nuget.org/v3/index.json` using `--skip-duplicate` and `NUGET_API_KEY`.
+  1. `mutation-gate-check`: Runs `./scripts/verify-mutation-gate.js` (UTF-8 BOM-safe) to verify passing Stryker commit status on `main`.
+  2. `stryker-gate`: Conditional reusable workflow invocation if a fresh mutation run is required.
+  3. `publish`: Installs `.NET 10.0.x`, executes full `net10.0` tests, packs all four libraries (`EricksonLopez.Webhooks`, `EricksonLopez.Webhooks.AspNetCore`, `EricksonLopez.Webhooks.Redis`, `EricksonLopez.Webhooks.PaymentGateways`), generates Sigstore SLSA build provenance attestations (`actions/attest-build-provenance`), authenticates via short-lived NuGet OIDC Trusted Publishing (`NuGet/login`), pushes packages to NuGet.org, and creates the GitHub Release.
 
 ### D. `benchmark-regression-gate.yml` (Performance Guard)
-- **Environment**: `ubuntu-latest`, .NET SDKs `8.0.x`, `9.0.x`, `10.0.x`.
-- **Execution**: Runs BenchmarkDotNet against `net10.0` with `--job short --exporters json --memory --artifacts ./benchmarks/pr-results`.
-- **Assertion**: Runs `./scripts/verify-benchmark-gate.ps1` comparing PR results with `./benchmarks/results/baseline.json`. Fails the build if latency regresses beyond 5.0% or if any zero-allocation invariant is violated.
+- **Environment**: `ubuntu-latest`, .NET SDK `10.0.x` (`.NET 10.0 LTS`), `permissions: contents: read`.
+- **Execution**: Runs BenchmarkDotNet against `net10.0` (`--job short --exporters json --memory`) and asserts `./scripts/verify-benchmark-gate.ps1 -FailOnMissingReports` against `./benchmarks/results/baseline.json` (max 5.0% latency regression, strict zero-allocation enforcement).
 
 ### E. `aot-smoke-test.yml` (Native AOT Fast Smoke Test)
-- **Environment**: `ubuntu-latest`, .NET SDK `10.0.x`.
-- **Triggers**: `push: [main]`, `pull_request: [main]`.
-- **Execution**: Runs `dotnet publish samples/EricksonLopez.Webhooks.Sample/EricksonLopez.Webhooks.Sample.csproj -c Release -r linux-x64 -p:PublishAot=true`. Ensures zero dynamic reflection warnings or trimming errors on every PR and commit to `main`.
+- **Environment**: `ubuntu-latest`, .NET SDK `10.0.x` + `clang` / `zlib1g-dev`.
+- **Execution**: Runs `dotnet publish samples/EricksonLopez.Webhooks.Showcase/EricksonLopez.Webhooks.Showcase.csproj -c Release -r linux-x64 -p:PublishAot=true -p:TreatWarningsAsErrors=true -o ./aot-out` and executes `./aot-out/EricksonLopez.Webhooks.Showcase --all` to validate all 12 Showcase levels as a native self-contained ELF binary with zero reflection or trim warnings.
 
-### F. `security-scan.yml` (Security & Vulnerability Analysis)
-- **Environment**: `ubuntu-latest`, .NET SDKs `8.0.x`, `9.0.x`, `10.0.x`.
-- **Triggers**: `push: [main]`, `pull_request: [main]`, `schedule: [0 4 * * 1]` (weekly on Monday).
-- **Execution**: Runs GitHub CodeQL static analysis for C# and audits NuGet dependencies for known vulnerabilities via `dotnet list package --vulnerable --include-transitive`.
+### F. `security-scan.yml` (Deterministic Vulnerability & Static Analysis)
+- **Environment**: `ubuntu-latest`, .NET SDK `10.0.x` (`.NET 10.0 LTS`).
+- **Execution**: Runs GitHub CodeQL (C#), Microsoft Security DevOps SARIF scanning, and parses `dotnet list EricksonLopez.Webhooks.slnx package --vulnerable --include-transitive --format json` in PowerShell—deterministically failing (`exit 1`) on any direct or transitive vulnerability.
 
-### G. `mutation-testing.yml` (Reusable & Nightly Mutation Matrix)
-- **Environment**: `ubuntu-latest`, .NET SDKs `8.0.x`, `9.0.x`, `10.0.x`.
-- **Triggers**: `pull_request`, `push`, nightly `schedule: [0 3 * * *]`, `workflow_dispatch`, `workflow_call`.
-- **Execution**: Strategy matrix executing Stryker.NET across `tests/EricksonLopez.Webhooks.Tests`, `tests/EricksonLopez.Webhooks.AspNetCore.Tests`, and `tests/EricksonLopez.Webhooks.Redis.Tests`.
+### G. `mutation-testing.yml` (Reusable & Nightly 4-Package Mutation Matrix)
+- **Environment**: `ubuntu-latest`, .NET SDK `10.0.x` (`.NET 10.0 LTS`).
+- **Execution**: Matrix execution of Stryker.NET across `Core`, `AspNetCore`, `Redis`, and `PaymentGateways`, publishing commit status checks via least-privilege `contents: read` + `statuses: write` permissions (never pushing commits directly to `main`).
 
-### H. `nightly.yml` (Cross-Platform Matrix & Deep Compilation Guard)
-- **Environment**: Multi-OS matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`), .NET SDKs `8.0.x`, `9.0.x`, `10.0.x`.
-- **Triggers**: Nightly `schedule: [0 3 * * *]`, `workflow_dispatch`.
-- **Execution**: Full build and test across all three major operating systems, plus full Native AOT compilation of benchmark harness with `--self-contained -p:PublishAot=true -p:TreatWarningsAsErrors=true`.
+### H. `nightly.yml` (Cross-Platform Matrix & Deep Native AOT Guard)
+- **Environment**: Multi-OS matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`), .NET SDK `10.0.x` (`.NET 10.0 LTS`).
+- **Execution**: Full build and test across Linux, Windows, and macOS, plus Native AOT `linux-x64` compilation and `--all` runtime verification of `EricksonLopez.Webhooks.Showcase`.
 
 ---
 
@@ -155,14 +148,14 @@ The repository maintains **8 specialized workflows** under `.github/workflows/`:
 - **`develop`**: Active staging integration for benchmark tracking.
 
 ### Semantic Versioning & Package Publishing
-1. Versioning is governed by `VersionPrefix` in `Directory.Build.props` (currently `1.0.0`, Release: 2026-09-23).
+1. Versioning is governed centrally by `VersionPrefix` in `Directory.Build.props` (currently `2.0.0` candidate) and automated via `release-please.yml`.
 2. Release tags follow Semantic Versioning (`vX.Y.Z`).
-3. Publishing to NuGet is fully automated via `publish.yml` with strict gate validation and automatic symbol package (`.snupkg`) generation.
+3. Publishing to NuGet is fully automated via `publish.yml` using NuGet OIDC Trusted Publishing, Sigstore SLSA build provenance attestations, and automatic symbol package (`.snupkg`) generation across all four packages.
 
 ---
 
 ## 6. Supply Chain Security
 
-1. **Strong Name Key Signing**: All distributed binaries are strongly named using an RSA-2048 key (`EricksonLopez.snk`). Public key token `002400000480...` is validated in `Directory.Build.props`.
-2. **SourceLink**: Packages include `Microsoft.SourceLink.GitHub` (v8.0.0), embedding Git commit metadata for verifiable source debugging.
-3. **Reproducible Builds**: All projects compile with `EmbedUntrackedSources=true` and `PublishRepositoryUrl=true`.
+1. **CLR Strong-Name Identity vs. Cryptographic Provenance**: All distributed assemblies carry a deterministic CLR strong-name identity (`EricksonLopez.snk`, `PublicKeyToken=f3a287785b2818a1`) via `Directory.Build.props` for enterprise assembly binding compatibility, while cryptographic publisher authenticity and tamper-evident provenance are enforced via **NuGet OIDC Trusted Publishing** (`NuGet/login`) and **Sigstore SLSA build provenance attestations** (`actions/attest-build-provenance`).
+2. **40-Character Commit-SHA Action Pinning**: Every third-party GitHub Action in `.github/workflows/*.yml` is pinned to an immutable 40-character Git commit SHA.
+3. **SourceLink & Reproducible Builds**: Packages include `Microsoft.SourceLink.GitHub` (`PrivateAssets="All"`) and compile with `ContinuousIntegrationBuild=true`, `EmbedUntrackedSources=true`, and `PublishRepositoryUrl=true`.

@@ -1,4 +1,4 @@
-# Copyright © Erickson Lopez. MIT License.
+# Copyright (c) Erickson Lopez. MIT License.
 <#
 .SYNOPSIS
     Detects which packages are affected by a Git diff (e.g. Pull Request vs main).
@@ -40,6 +40,12 @@ $packageMap = [ordered]@{
         outputDir = "StrykerOutput/redis"
         artifact = "stryker-report-redis"
     }
+    "PaymentGateways" = @{
+        patterns = @("src/EricksonLopez.Webhooks.PaymentGateways/", "tests/EricksonLopez.Webhooks.PaymentGateways.Tests/")
+        config = "stryker-paymentgateways-config.json"
+        outputDir = "StrykerOutput/paymentgateways"
+        artifact = "stryker-report-paymentgateways"
+    }
 }
 
 $globalTriggers = @("Directory.Build.props", "Directory.Packages.props", "EricksonLopez.Webhooks.slnx", ".editorconfig")
@@ -63,7 +69,7 @@ if ($shouldRunAll) {
     try {
         $rawOutput = git diff --name-only "$BaseRef...$HeadRef" 2>&1
         $changedFiles = @($rawOutput | Where-Object { $_ -is [string] -and $_ -notmatch '^(warning:|fatal:)' -and $_.Trim() -ne "" })
-        
+
         if ($LASTEXITCODE -ne 0 -or $changedFiles.Count -eq 0) {
             $rawOutput2 = git diff --name-only "$BaseRef" "$HeadRef" 2>&1
             $changedFiles = @($rawOutput2 | Where-Object { $_ -is [string] -and $_ -notmatch '^(warning:|fatal:)' -and $_.Trim() -ne "" })
@@ -86,7 +92,7 @@ if ($shouldRunAll) {
 
     foreach ($file in $changedFiles) {
         $norm = $file.Replace("\", "/")
-        
+
         foreach ($gt in $globalTriggers) {
             if ($norm -eq $gt) {
                 $hasCodeChanges = $true
@@ -94,7 +100,7 @@ if ($shouldRunAll) {
                 Write-Host "  Trigger: Global file modified -> $norm" -ForegroundColor Yellow
             }
         }
-        
+
         foreach ($pkg in $packageMap.Keys) {
             foreach ($pat in $packageMap[$pkg].patterns) {
                 if ($norm.StartsWith($pat)) {
@@ -123,6 +129,7 @@ foreach ($pkg in $packageMap.Keys) {
         $matrixInclude += [ordered]@{
             name = $pkg
             config = $info.config
+            "test-dir" = $info.patterns[1].TrimEnd('/')
             "output-dir" = $info.outputDir
             "artifact-name" = $info.artifact
         }
@@ -146,7 +153,7 @@ Write-Host "  Matrix JSON             : $matrixJson"
 if ($env:GITHUB_OUTPUT) {
     $hasChangesStr = if ($hasCodeChanges) { "true" } else { "false" }
     $hasPkgsStr = if ($affectedPackages.Count -gt 0) { "true" } else { "false" }
-    
+
     "has_code_changes=$hasChangesStr" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
     "has_affected_packages=$hasPkgsStr" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
     "affected_count=$($affectedPackages.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8

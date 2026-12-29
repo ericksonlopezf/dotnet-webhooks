@@ -2,10 +2,10 @@
 ## EricksonLopez.Webhooks — Competitive Intelligence Engineering Report
 
 > **Audit Date:** 2026-09-23  
-> **Audited Version:** v1.0.0 (Release: 2026-09-23)  
-> **Target Frameworks:** net8.0 · net9.0 · net10.0  
+> **Audited Version:** v1.0.0 Baseline Snapshot (Release: 2026-09-23; v2.0.0 consolidates onto pure `.NET 10.0 LTS` `net10.0`)  
+> **Target Framework (v2.0.0):** net10.0 (.NET 10.0 LTS)  
 > **Auditor:** Principal Software Architect / Competitive Intelligence Engineer  
-> **Scope:** Source code analysis, public contracts, ADRs, tests, and documentation  
+> **Scope:** Historical v1.0.0 baseline audit driving the v1.0–v2.0 engineering consolidation (for current v2.0.0 candidate capabilities—including `EricksonLopez.Webhooks.Redis`, `EricksonLopez.Webhooks.PaymentGateways`, triple-protocol `Dgii` support, and authority-partitioned resilience—see [`CHANGELOG.md`](../CHANGELOG.md) and [`adr/readme.md`](./adr/readme.md))  
 
 ---
 
@@ -153,7 +153,7 @@ The library completely covers the capabilities that justify its existence accord
 |---|---|---|
 | NFC-01 | Native AOT compatible | `IsAotCompatible=true` in `Directory.Build.props` |
 | NFC-02 | Trim-safe | `EnableTrimAnalyzer=true` |
-| NFC-03 | Multi-TFM (net8.0, net9.0, net10.0) | `TargetFrameworks` in `.csproj` |
+| NFC-03 | Pure .NET 10.0 LTS targeting (`net10.0`) | `TargetFramework` in `.csproj` |
 | NFC-04 | Thread-safe (in-memory DLQ) | `ConcurrentQueue<T>` |
 | NFC-05 | Zero external dependencies in core | Only BCL + `EricksonLopez.Result` + `Microsoft.Extensions.*` |
 | NFC-06 | XML documentation on full public API | `GenerateDocumentationFile=true` |
@@ -325,11 +325,11 @@ The library completely covers the capabilities that justify its existence accord
 
 ### 8.5 Runtime and Compatibility
 
-| Capability | EricksonLopez.Webhooks | Svix SDK | StandardWebhooks | WebhookKit |
+| Capability | EricksonLopez.Webhooks (v2.0) | Svix SDK | StandardWebhooks | WebhookKit |
 |---|---|---|---|---|
-| .NET 8.0 | ✅ | ✅ | ✅ | ✅ |
-| .NET 9.0 | ✅ | ✅ | ✅ | ✅ |
-| .NET 10.0 | ✅ | ❓ | ❓ | ✅ |
+| .NET 8.0 | ❌ (v1.x only) | ✅ | ✅ | ✅ |
+| .NET 9.0 | ❌ (v1.x only) | ✅ | ✅ | ✅ |
+| .NET 10.0 | ✅ (Pure LTS) | ❓ | ❓ | ✅ |
 | Native AOT | ✅ | ❓ | ❓ | ❌ (EF Core) |
 | Trimming | ✅ | ❓ | ❓ | ❌ (EF Core) |
 | netstandard2.0 | ❌ | ✅ (Svix) | ❓ | ❌ |
@@ -499,7 +499,7 @@ Svix offers an event catalog and subscription management platform. According to 
 | Typed error codes | ✅ `"WebhookValidator.MissingSignature"` | ❌ | ❌ |
 | Functional composition | ✅ | ❌ | ❌ |
 
-**Value**: Seamless integration with Clean Architecture. Eliminates call-site try/catch blocks. Typed error codes enable differentiated logic and localization. **Replication Risk**: Low to medium.
+**Value**: Direct compatibility with Clean Architecture handlers. Eliminates call-site try/catch blocks. Typed error codes enable differentiated logic and localization. **Replication Risk**: Low to medium.
 
 ---
 

@@ -1,0 +1,29 @@
+<!-- Copyright © Erickson Lopez. MIT License. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>EricksonLopez.Webhooks.PaymentGateways</AssemblyName>
+    <RootNamespace>EricksonLopez.Webhooks.PaymentGateways</RootNamespace>
+    <PackageId>EricksonLopez.Webhooks.PaymentGateways</PackageId>
+    <Description>Cryptographic inbound webhook signature verification schemes for Stripe, CardNet, Azul, PayPal, Binance Pay, and Meta WhatsApp with anti-replay protection and Native AOT compatibility.</Description>
+    <PackageTags>$(CommonPackageTags);webhook;stripe;paypal;cardnet;azul;binance-pay;meta-whatsapp;hmac-sha256;rsa-sha256;anti-replay;payment-gateways;native-aot</PackageTags>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EricksonLopez.Webhooks\EricksonLopez.Webhooks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="EricksonLopez.Result" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EricksonLopez.Webhooks.PaymentGateways.Tests" />
+    <InternalsVisibleTo Include="EricksonLopez.Webhooks.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" Key="$(CastlePublicKey)" Condition="'$(SignAssembly)' == 'true'" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" Condition="'$(SignAssembly)' != 'true'" />
+  </ItemGroup>
+
+</Project>

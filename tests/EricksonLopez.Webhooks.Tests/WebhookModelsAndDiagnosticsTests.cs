@@ -121,11 +121,12 @@ public sealed class WebhookModelsAndDiagnosticsTests
     [Fact]
     public void WebhookDiagnostics_DiagnosticSourceNameAndVersion_MatchInvariants()
     {
+        var expectedVersion = typeof(WebhookDiagnostics).Assembly.GetName().Version!.ToString(3);
         WebhookDiagnostics.DiagnosticSourceName.Should().Be("EricksonLopez.Webhooks");
         WebhookDiagnostics.ActivitySource.Name.Should().Be("EricksonLopez.Webhooks");
-        WebhookDiagnostics.ActivitySource.Version.Should().Be("1.0.0");
+        WebhookDiagnostics.ActivitySource.Version.Should().Be(expectedVersion);
         WebhookDiagnostics.Meter.Name.Should().Be("EricksonLopez.Webhooks");
-        WebhookDiagnostics.Meter.Version.Should().Be("1.0.0");
+        WebhookDiagnostics.Meter.Version.Should().Be(expectedVersion);
         WebhookDiagnostics.DeliveriesTotal.Name.Should().Be("webhook.deliveries.total");
         WebhookDiagnostics.DeliveriesTotal.Description.Should().Be("Total number of outbound webhook HTTP delivery attempts.");
         WebhookDiagnostics.DeadLetterEscalationsTotal.Name.Should().Be("webhook.dead_letter.total");
@@ -172,7 +173,8 @@ public sealed class WebhookModelsAndDiagnosticsTests
 
         str.Should().Contain("SecretKey = [REDACTED]");
         str.Should().NotContain("super-secret-key");
+        str.Should().NotContain("{\"id\":1}");
         str.Should().EndWith(" }");
-        str.Should().Be($"WebhookMessage {{ TargetUrl = {target}, SecretKey = [REDACTED], EventType = order.created, EventId = evt-123, PayloadString = {{\"id\":1}}, PayloadBytes =  }}");
+        str.Should().Be($"WebhookMessage {{ TargetUrl = {target}, SecretKey = [REDACTED], EventType = order.created, EventId = evt-123, PayloadString = [REDACTED (8 chars)], PayloadBytes =  }}");
     }
 }

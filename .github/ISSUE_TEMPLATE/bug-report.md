@@ -12,11 +12,10 @@ assignees: ericksonlopezf
   - [ ] `EricksonLopez.Webhooks`
   - [ ] `EricksonLopez.Webhooks.AspNetCore`
   - [ ] `EricksonLopez.Webhooks.Redis`
+  - [ ] `EricksonLopez.Webhooks.PaymentGateways`
 - **Package Version**: (e.g. 2.0.0)
 - **Target Framework**:
-  - [ ] .NET 8 (`net8.0`)
-  - [ ] .NET 9 (`net9.0`)
-  - [ ] .NET 10 (`net10.0`)
+  - [x] .NET 10.0 LTS (`net10.0`)
 - **Hosting Environment / OS**: (e.g. Ubuntu 24.04, Windows Server 2022, Alpine Linux Container)
 - **Native AOT**: 
   - [ ] Yes (`PublishAot=true`)

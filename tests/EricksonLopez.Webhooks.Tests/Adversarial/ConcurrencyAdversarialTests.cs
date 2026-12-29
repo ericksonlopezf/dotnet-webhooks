@@ -4,9 +4,9 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Xunit;
 using AwesomeAssertions;
 using EricksonLopez.Webhooks;
+using Xunit;
 
 namespace EricksonLopez.Webhooks.Tests.Adversarial;
 

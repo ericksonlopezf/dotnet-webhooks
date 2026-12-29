@@ -129,6 +129,7 @@ public sealed class RedisWebhookTests
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentNullException>(() => sink.EnqueueAsync(null!, payload, deliveryResult));
         await Assert.ThrowsAsync<ArgumentNullException>(() => sink.EnqueueAsync(targetUri, null!, deliveryResult));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sink.EnqueueAsync(targetUri, payload, null!));
     }
 
     [Fact]
@@ -148,15 +149,15 @@ public sealed class RedisWebhookTests
         await sink.EnqueueAsync(targetUri, payload, deliveryResult);
 
         // Assert
-        await database.Received(1).ListRightPushAsync(
-            Arg.Is<RedisKey>(k => k == "custom:dlq"),
-            Arg.Is<RedisValue>(v => v.ToString().Contains("https://example.com/webhook") && v.ToString().Contains("evt_1")),
-            Arg.Is<When>(w => w == When.Always),
+        await database.Received(1).ScriptEvaluateAsync(
+            Arg.Is<string>(s => s.Contains("RPUSH") && s.Contains("LTRIM") && s.Contains("PEXPIRE")),
+            Arg.Is<RedisKey[]>(k => k.Length == 1 && k[0] == "custom:dlq"),
+            Arg.Is<RedisValue[]>(v => v.Length == 3 && v[0].ToString().Contains("https://example.com/webhook") && v[0].ToString().Contains("evt_1")),
             Arg.Is<CommandFlags>(f => f == CommandFlags.None));
     }
 
     [Fact]
-    public async Task AddRedisWebhookReplayDetector_RegistersServiceCorrectly()
+    public async Task AddRedisWebhookReplayDetector_WithAndWithoutRetention_RegistersServiceCorrectly()
     {
         // Arrange
         var services = new ServiceCollection();
@@ -198,7 +199,7 @@ public sealed class RedisWebhookTests
     }
 
     [Fact]
-    public async Task AddRedisWebhookDeadLetterSink_RegistersServiceCorrectly()
+    public async Task AddRedisWebhookDeadLetterSink_WithAndWithoutListKey_RegistersServiceCorrectly()
     {
         // Arrange
         var services = new ServiceCollection();
@@ -221,10 +222,10 @@ public sealed class RedisWebhookTests
         var deliveryResult = new WebhookDeliveryResult(false, 500, 3, TimeSpan.FromMilliseconds(50), "Error");
         await sink!.EnqueueAsync(targetUri, payload, deliveryResult);
 
-        await database.Received(1).ListRightPushAsync(
-            (RedisKey)"custom:dlq:key",
-            Arg.Any<RedisValue>(),
-            When.Always,
+        await database.Received(1).ScriptEvaluateAsync(
+            Arg.Any<string>(),
+            Arg.Is<RedisKey[]>(k => k.Length == 1 && k[0] == "custom:dlq:key"),
+            Arg.Any<RedisValue[]>(),
             CommandFlags.None);
 
         // Act (default key)
@@ -237,10 +238,10 @@ public sealed class RedisWebhookTests
         sinkDefault.Should().NotBeNull();
         await sinkDefault!.EnqueueAsync(targetUri, payload, deliveryResult);
 
-        await database.Received(1).ListRightPushAsync(
-            (RedisKey)"webhook:dlq",
-            Arg.Any<RedisValue>(),
-            When.Always,
+        await database.Received(1).ScriptEvaluateAsync(
+            Arg.Any<string>(),
+            Arg.Is<RedisKey[]>(k => k.Length == 1 && k[0] == "webhook:dlq"),
+            Arg.Any<RedisValue[]>(),
             CommandFlags.None);
     }
 }

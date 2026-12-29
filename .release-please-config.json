@@ -16,17 +16,11 @@
     { "type": "build",    "section": "🔧 Build",              "hidden": true  },
     { "type": "ci",       "section": "🔧 CI/CD",              "hidden": true  }
   ],
-  "extra-files": [
-    {
-      "type": "xml",
-      "path": "Directory.Build.props",
-      "xpath": "/Project/PropertyGroup/VersionPrefix"
-    }
-  ],
   "packages": {
     ".": {
       "release-type": "simple",
       "package-name": "EricksonLopez.Webhooks",
+      "release-as": "2.0.0",
       "skip-changelog": true,
       "component": "core",
       "extra-files": [

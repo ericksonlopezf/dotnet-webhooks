@@ -115,7 +115,7 @@ The package is partitioned cleanly between core transport abstractions and ASP.N
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                 Consumer Application / Worker               │
-│               (OpusHydra Outbox Processor / API)            │
+│               (Outbox Processor / Enterprise API)           │
 └──────────────────────────────┬──────────────────────────────┘
                                │
                ┌───────────────┴───────────────┐
@@ -179,7 +179,7 @@ The package is partitioned cleanly between core transport abstractions and ASP.N
 
 `EricksonLopez.Webhooks` works synergistically with other Tier 0 and Tier 1 ecosystem libraries:
 - **`EricksonLopez.Outbox`**: Outbox processors dequeue outbound webhook events transactionally and deliver them reliably via `IWebhookSender`.
-- **`EricksonLopez.Result`**: Sender and validator return `Result<WebhookDeliveryResult>` and `Result<bool>`, integrating seamlessly into clean architecture handlers.
+- **`EricksonLopez.Result`**: Sender and validator return `Result<WebhookDeliveryResult>` and `Result<bool>`, integrating directly into Clean Architecture handlers.
 - **`EricksonLopez.Idempotency`**: Inbound webhook receivers pass validated payloads to idempotency filters to ensure duplicate transmissions from third parties are safely deduped.
 
 ---

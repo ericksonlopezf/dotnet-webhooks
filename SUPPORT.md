@@ -8,13 +8,13 @@ Thank you for using `EricksonLopez.Webhooks`! This document outlines our support
 
 Before opening a ticket or question, please consult the official documentation:
 
-* [**Documentation Master Guide**](docs/README.md) — Four-level reading hierarchy and architecture roadmap.
+* [**Documentation Master Guide**](docs/readme.md) — Four-level reading hierarchy and architecture roadmap.
 * [**Quick Start**](docs/quickstart.md) — 5-minute integration guide for outbound dispatch and ASP.NET Core receipt.
 * [**Official Cookbook**](docs/cookbook.md) — 10 production-ready recipes covering key rotation, dead-letter queues, and StandardWebhooks.
 * [**API Reference**](docs/api-reference.md) — Comprehensive technical reference for all public types, methods, and options.
 * [**Troubleshooting Guide**](docs/troubleshooting.md) — Diagnostic steps for signature verification failures, clock skew, SSRF blocks, and stream issues.
 * [**Frequently Asked Questions (FAQ)**](docs/faq.md) — Common questions about side-channel immunity, anti-replay defense, and Native AOT.
-* [**Architectural Decision Records (ADRs)**](docs/adr/README.md) — Rationale for design decisions and scope boundaries.
+* [**Architectural Decision Records (ADRs)**](docs/adr/readme.md) — Rationale for design decisions and scope boundaries.
 
 ---
 

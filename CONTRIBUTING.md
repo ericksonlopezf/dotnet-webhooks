@@ -1,6 +1,6 @@
 # Contributing to EricksonLopez.Webhooks
 
-Thank you for contributing to `EricksonLopez.Webhooks`! This repository houses foundational, enterprise-grade primitives for outbound webhook delivery and inbound ASP.NET Core verification across the modern .NET ecosystem.
+This repository provides outbound webhook delivery and inbound ASP.NET Core verification primitives for `.NET 10`.
 
 Before contributing, please review this guide to understand our architectural principles, engineering standards, and quality gates.
 
@@ -22,7 +22,7 @@ All contributions must strictly adhere to the non-negotiable core invariants of 
 ## 2. Development Prerequisites & Setup
 
 ### Prerequisites
-* **.NET SDKs**: .NET 8.0, .NET 9.0, and .NET 10.0 SDKs (multi-targeting `net8.0;net9.0;net10.0`).
+* **.NET SDK**: .NET 10.0 LTS SDK (targeting `net10.0` via `global.json`).
 * **PowerShell**: PowerShell 7+ (`pwsh`) for running compliance audit scripts.
 * **Stryker.NET**: Install globally if running mutation tests locally:
   ```bash
@@ -62,7 +62,7 @@ dotnet format --verify-no-changes --verbosity diagnostic
 ### C. Architecture & Compliance Audit
 Run the automated compliance validator script:
 ```powershell
-pwsh -File ./scripts/validate-compliance.ps1
+pwsh -File ./scripts/verify-compliance.ps1
 ```
 
 ### D. Stryker.NET Mutation Testing
@@ -121,10 +121,10 @@ pwsh -File ./scripts/verify-benchmark-gate.ps1 \
 ## 5. Pull Request Workflow
 
 1. Create a feature or bugfix branch.
-2. Ensure all tests compile and pass across `net8.0`, `net9.0`, and `net10.0`.
-3. Verify that `./scripts/validate-compliance.ps1` passes with zero violations.
+2. Ensure all tests compile and pass on `net10.0` (`.NET 10.0 LTS`).
+3. Verify that `./scripts/verify-compliance.ps1` passes with zero violations.
 4. Update `CHANGELOG.md` under the `[Unreleased]` section following [Keep a Changelog](https://keepachangelog.com/).
-5. If introducing a major design shift or modifying an invariant, create a new ADR in `docs/adr/` (e.g., `adr-011-decision-name.md`) and register it in `docs/adr/README.md`.
+5. If introducing a major design shift or modifying an invariant, create a new ADR in `docs/adr/` (e.g., `adr-011-decision-name.md`) and register it in `docs/adr/readme.md`.
 6. Complete the pull request template checklist (`.github/PULL_REQUEST_TEMPLATE.md`).
 
 ---

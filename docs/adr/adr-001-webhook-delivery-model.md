@@ -7,7 +7,7 @@ Accepted
 2026-09-04
 
 ## Context
-Across the EricksonLopez ecosystem, multiple microservices and bounded contexts (e.g., OpusHydra, Payment gateways) require the ability to asynchronously dispatch notifications of domain events to external consumers via HTTP Webhooks. Without a standardized approach, different consumers would implement custom serialization, signing algorithms (HMAC), and dispatch strategies, leading to duplicated effort, inconsistent security implementations, and potential vulnerabilities in payload validation.
+Across the EricksonLopez ecosystem, multiple microservices and bounded contexts (e.g., SaaS integrations, payment gateways) require the ability to asynchronously dispatch notifications of domain events to external consumers via HTTP Webhooks. Without a standardized approach, different consumers would implement custom serialization, signing algorithms (HMAC), and dispatch strategies, leading to duplicated effort, inconsistent security implementations, and potential vulnerabilities in payload validation.
 
 We need a unified library (`EricksonLopez.Webhooks`) to standardize how webhooks are signed, structured, and securely transmitted across the network, adhering strictly to our ecosystem rules (Native AOT, zero-allocation).
 
@@ -30,7 +30,7 @@ We will extract and formalize `EricksonLopez.Webhooks` as the foundational Tier 
 - **Dependency**: Microservices must depend on `EricksonLopez.Webhooks` and correctly configure the signing keys via safe configuration mechanisms (e.g., Azure Key Vault).
 
 ## Compliance
-- This decision must be enforced across all consumer applications (like `OpusHydra`). Legacy custom webhook implementations must be migrated to this package.
+- This decision must be enforced across all consumer applications. Legacy custom webhook implementations must be migrated to this package.
 
 ## References
 - [ADR-002: Package Existence & Invariant Justification](./adr-002-package-existence-justification.md)

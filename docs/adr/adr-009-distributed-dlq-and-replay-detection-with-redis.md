@@ -1,7 +1,7 @@
 # ADR-009: Distributed Dead-Letter Queue and Anti-Replay Detection via Redis
 
 ## Status
-Accepted
+Accepted (Amended — Atomic Lua Bounded DLQ, Query-String Redaction, Multi-Tenant Replay Isolation & `2 * TimestampTolerance` Retention Window)
 
 ## Date
 2026-09-05
@@ -19,15 +19,16 @@ We introduce the `EricksonLopez.Webhooks.Redis` provider library, offering distr
 
 1. **`RedisWebhookDeadLetterSink`**:
    - Implements `IWebhookDeadLetterSink`.
-   - Serializes terminal delivery failures (`DeadLetterEnvelope`) to Redis Lists via `ListRightPushAsync` using compile-time source-generated `JsonSerializerContext` (`DeadLetterJsonContext`), guaranteeing 100% Native AOT compatibility.
-   - Ensures persistent, durable dead-letter storage shared across all dispatching worker nodes.
+   - Strips sensitive URL query parameters and fragments (`targetUrl.GetLeftPart(UriPartial.Path)`) before serializing `DeadLetterEnvelope` via compile-time source-generated `DeadLetterJsonContext`, preventing bearer tokens or API keys in query strings from leaking into Redis persistence (`WH-SEC-006`).
+   - Executes an atomic server-side Redis Lua script combining `RPUSH`, bounded list trimming (`LTRIM` to `maxCapacity = 10,000` by default, `WH-CONC-002`), and optional TTL expiration (`EXPIRE` / `PEXPIRE` when `retentionPeriod` is configured) in a single round-trip without partial-failure race windows.
+   - Ensures bounded, durable dead-letter storage shared across all dispatching worker nodes.
 2. **`RedisWebhookReplayDetector`**:
    - Implements `IWebhookReplayDetector`.
-   - Evaluates inbound webhook identifiers (`webhook-id` or `X-Webhook-Delivery-Id`) using atomic Redis operations (`StringSetAsync(key, value, expiry, When.NotExists)`).
-   - Enforces key expiration (TTL) matching the configured `TimestampTolerance` window, ensuring automatic memory reclamation.
-   - Neutralizes distributed replay attacks regardless of which receiver replica handles the incoming HTTP request.
+   - Evaluates inbound webhook identifiers (`webhook-id`, `X-Webhook-Delivery-Id`, or deterministic synthetic digest keys when delivery IDs are omitted) using atomic Redis `SET key value NX PX` (`StringSetAsync(key, value, expiry, When.NotExists)`).
+   - Isolates multi-tenant deployments via optional `tenantId` key scoping (`webhook:{tenantId}:replay:{messageId}`, `WH-SEC-002`), preventing cross-tenant message ID collisions on shared Redis clusters.
+   - Configures replay key retention TTL to at least **`2 * TimestampTolerance`** (default: `10` minutes for a `5`-minute `TimestampTolerance`), covering the full bidirectional `[-TimestampTolerance, +TimestampTolerance]` clock-skew acceptance window so a future-skewed timestamp accepted at `+T` cannot expire from Redis before `-T` elapses.
 3. **Dependency Injection Extensions**:
-   - Provides fluent extension methods `AddRedisWebhookDeadLetterSink` and `AddRedisWebhookReplayDetector` on `IServiceCollection`.
+   - Provides fluent extension methods `AddRedisWebhookDeadLetterSink(listKey, maxCapacity, retentionPeriod)` and `AddRedisWebhookReplayDetector(retentionPeriod, tenantId)` on `IServiceCollection`.
 
 ## Consequences
 

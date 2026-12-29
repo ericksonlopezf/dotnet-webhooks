@@ -12,7 +12,7 @@ namespace EricksonLopez.Webhooks;
 /// <param name="Duration">The elapsed time for the delivery attempt or cumulative duration across all retry attempts.</param>
 /// <param name="ErrorMessage">Diagnostic error details if the delivery attempt failed.</param>
 /// <param name="ResponseSnippet">A truncated excerpt of the remote HTTP response body when delivery fails.</param>
-public readonly record struct WebhookDeliveryResult(
+public sealed record WebhookDeliveryResult(
     bool IsSuccess,
     int StatusCode,
     int Attempts,

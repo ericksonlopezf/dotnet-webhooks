@@ -46,4 +46,14 @@ public static class WebhookHeaders
     /// Represents the event type header name for the StandardWebhooks specification.
     /// </summary>
     public const string StandardEventType = "webhook-event";
+
+    /// <summary>
+    /// Represents the HMAC-SHA256 signature header name for the DGII electronic invoicing protocol.
+    /// </summary>
+    public const string DgiiSignature = "X-FE-Signature";
+
+    /// <summary>
+    /// Represents the UNIX timestamp header name for the DGII electronic invoicing protocol.
+    /// </summary>
+    public const string DgiiTimestamp = "X-FE-Timestamp";
 }

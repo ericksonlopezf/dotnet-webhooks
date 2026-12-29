@@ -12,7 +12,7 @@ public class DeadLetterSinkBenchmarks
     private InMemoryWebhookDeadLetterSink _sink = null!;
     private Uri _url = null!;
     private WebhookPayload _payload = null!;
-    private WebhookDeliveryResult _result;
+    private WebhookDeliveryResult _result = null!;
 
     [GlobalSetup]
     public void Setup()
