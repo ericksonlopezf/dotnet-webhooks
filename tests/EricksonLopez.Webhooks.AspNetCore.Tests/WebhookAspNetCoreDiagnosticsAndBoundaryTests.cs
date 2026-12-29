@@ -30,7 +30,8 @@ public sealed class WebhookAspNetCoreDiagnosticsAndBoundaryTests
         using var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, meterListener) =>
         {
-            if (ReferenceEquals(instrument, WebhookDiagnostics.InboundValidationsTotal))
+            if (instrument.Meter.Name == WebhookDiagnostics.DiagnosticSourceName &&
+                instrument.Name == "webhook.inbound.validations.total")
             {
                 meterListener.EnableMeasurementEvents(instrument);
             }
