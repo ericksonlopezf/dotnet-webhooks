@@ -836,21 +836,16 @@ public async Task SendAsync_WhenHttpErrorOccurs_EnqueuesInDeadLetterSink()
 
 ### Stryker.NET Mutation Testing & Quality Gates
 
-The test suite enforces rigorous mutation testing standards with zero exclusion of defensive guards or cryptographic comparisons:
+The test suite enforces rigorous mutation testing standards across all 4 packages with zero exclusion of defensive guards or cryptographic comparisons (`high: 100`, `low: 98`, `break: 95` over `EricksonLopez.Webhooks.slnx`):
 
-| Work Unit / Subsystem | Lines Covered | Branches | Methods | Empirical Stryker Score | Effective Mutation Score |
-|---|---:|---:|---:|---:|---:|
-| `WebhookSigner` | 100.00% | 100.00% | 100.00% | **100.00%** | **100.00%** |
-| `InMemoryWebhookDeadLetterSink` | 100.00% | 100.00% | 100.00% | **100.00%** | **100.00%** |
-| Models & Diagnostics | 100.00% | 100.00% | 100.00% | **100.00%** | **100.00%** |
-| `WebhookSender` & Options | 100.00% | 100.00% | 100.00% | **96.00%** | **100.00%** |
-| `WebhookServiceCollectionExtensions` | 100.00% | 100.00% | 100.00% | **80.00%** | **100.00%** |
-| `WebhookReceiverOptions` | 100.00% | 100.00% | 100.00% | **96.43%** | **100.00%** |
-| `WebhookValidator` | 100.00% | 100.00% | 100.00% | **96.72%** | **100.00%** |
-| `WebhookReceiverMiddleware` & Exts | 100.00% | 100.00% | 100.00% | **93.75%** | **100.00%** |
-| **Total Ecosystem** | **100.00%** | **100.00%** | **100.00%** | **95.68%** | **100.00%** |
+| Package / Profile | Stryker Config File | Killed / Total Mutants | Empirical Mutation Score | Threshold (`break`) |
+|---|---|---:|---:|---:|
+| `EricksonLopez.Webhooks` | `stryker-config.json` | `1,046 / 1,097` | **95.35%** | 95.00% |
+| `EricksonLopez.Webhooks.AspNetCore` | `stryker-aspnetcore-config.json` | `166 / 173` | **95.95%** | 95.00% |
+| `EricksonLopez.Webhooks.Redis` | `stryker-redis-config.json` | `106 / 107` | **99.07%** | 95.00% |
+| `EricksonLopez.Webhooks.PaymentGateways` | `stryker-paymentgateways-config.json` | `387 / 400` | **96.75%** | 95.00% |
 
-*All 8 surviving mutants are formally categorized under the Equivalence Taxonomy as equivalent or shadowed by inner defensive guards.*
+*Verified during the 2026-12-19 baseline audit run against `EricksonLopez.Webhooks.slnx`.*
 
 ---
 
@@ -1140,16 +1135,19 @@ git clone https://github.com/ericksonlopezf/dotnet-webhooks.git
 cd dotnet-webhooks
 
 # 2. Restore and compile solution (.NET 10.0 LTS)
-dotnet build -c Release
+dotnet build EricksonLopez.Webhooks.slnx -c Release
 
 # 3. Execute all unit and architecture tests
-dotnet test -c Release
+dotnet test EricksonLopez.Webhooks.slnx -c Release
 
 # 4. Run BenchmarkDotNet performance suite
 dotnet run -c Release --project benchmarks/EricksonLopez.Webhooks.Benchmarks
 
-# 5. Execute Stryker mutation testing
-dotnet stryker
+# 5. Execute Stryker mutation testing across all 4 package profiles
+dotnet stryker --config-file stryker-config.json
+dotnet stryker --config-file stryker-aspnetcore-config.json
+dotnet stryker --config-file stryker-redis-config.json
+dotnet stryker --config-file stryker-paymentgateways-config.json
 ```
 
 Please review the engineering guidelines before submitting pull requests:

@@ -79,7 +79,7 @@ graph TD
 ### Level 4: CI/CD, Governance & Contribution (DevOps / Engineers / Maintainers)
 *Goal: Understand build pipelines, quality gates, extend the library, and verify performance budgets.*
 - [CI/CD Pipeline Guide](ci-cd-pipeline.md):
-  - Comprehensive documentation of all 9 GitHub Actions workflows.
+  - Comprehensive documentation of all 10 GitHub Actions workflows.
   - Quality gates: Coverlet Code Coverage, Stryker Mutation Testing (95% threshold), Benchmark regression gate, CodeQL, and Dependabot.
 - [CONTRIBUTING.md](../CONTRIBUTING.md):
   - Engineering standards, zero dynamic reflection, `[LoggerMessage]` compile-time logging.

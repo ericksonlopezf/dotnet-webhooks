@@ -66,7 +66,7 @@ The repository maintains **10 specialized workflows** under `.github/workflows/`
 | [`main.yml`](../.github/workflows/main.yml) | Main Continuous Integration & Quality Gates | `push: [main]` | `.NET 10.0 LTS` (`net10.0`) build, Coverlet coverage, dynamic `VersionPrefix` SonarScanner analysis, and Codecov upload. | `SONAR_TOKEN`, `CODECOV_TOKEN`, `GITHUB_TOKEN` | `code-coverage-reports`, `nuget-packages` |
 | [`pr-checks.yml`](../.github/workflows/pr-checks.yml) | PR Fast Checks & Compliance | `pull_request: [main, release/**]` | Repository compliance audit (`verify-compliance.ps1`), link validation, formatting check, `.NET 10.0 LTS` unit tests, and affected-package Stryker mutation gate (`detect-affected-projects.ps1`). | None | None |
 | [`repo-compliance.yml`](../.github/workflows/repo-compliance.yml) | Repository Compliance & Quality Gate | `push: [main]`, `pull_request: [main]`, `workflow_dispatch` | Enforces `verify-compliance.ps1`, `-warnaserror` Release build, `dotnet format --verify-no-changes`, unit tests, and package validation. | None | None |
-| [`publish.yml`](../.github/workflows/publish.yml) | Publish NuGet Packages | `push: tags [v*.*.*]`, `workflow_dispatch` | Evaluates mutation gate, runs `.NET 10.0 LTS` (`net10.0`) tests, packs all 4 packages (`Webhooks`, `AspNetCore`, `Redis`, `PaymentGateways`), signs assemblies with `SNK_KEY`, generates Sigstore SLSA provenance attestations, and publishes via NuGet OIDC Trusted Publishing. | `SNK_KEY`, `CODECOV_TOKEN`, OIDC (`id-token: write`) | 4 `.nupkg` + 4 `.snupkg` + GitHub Release |
+| [`publish.yml`](../.github/workflows/publish.yml) | Publish NuGet Packages | `push: tags [v*.*.*]`, `workflow_dispatch` | Evaluates mutation gate, runs `.NET 10.0 LTS` (`net10.0`) tests, packs all 4 packages (`Webhooks`, `AspNetCore`, `Redis`, `PaymentGateways`), signs assemblies with the committed 596-byte `EricksonLopez.snk` keypair (or optional `SNK_KEY` CI secret override, `PublicSign=false`), generates Sigstore SLSA provenance attestations, and publishes via NuGet OIDC Trusted Publishing. | `SNK_KEY`, `CODECOV_TOKEN`, OIDC (`id-token: write`) | 4 `.nupkg` + 4 `.snupkg` + GitHub Release |
 | [`release-please.yml`](../.github/workflows/release-please.yml) | Release Please | `push: [main]` | Automates Semantic Versioning release PRs and synchronizes `VersionPrefix` in `Directory.Build.props` and `CHANGELOG.md`. | Default `GITHUB_TOKEN` | Release PRs & Git tags |
 | [`security-scan.yml`](../.github/workflows/security-scan.yml) | Security & Vulnerability Analysis | `push: [main]`, `pull_request: [main]`, `schedule: [0 4 * * 1]` | GitHub CodeQL static analysis, Microsoft Security DevOps SARIF scan, and deterministic JSON NuGet transitive vulnerability gate (`exit 1` on any vulnerable package). | None | CodeQL & MSDO SARIF alerts |
 | [`benchmark-regression-gate.yml`](../.github/workflows/benchmark-regression-gate.yml) | Benchmark Regression Gate | `pull_request: [main, develop]`, `workflow_dispatch` | Compiles in Release, executes BenchmarkDotNet harness, and enforces `verify-benchmark-gate.ps1 -FailOnMissingReports` against `baseline.json` (max 5% latency regression). | None | `pr-benchmark-results-*` |
@@ -126,7 +126,7 @@ The repository maintains **10 specialized workflows** under `.github/workflows/`
 - **Exclusions**: Source-generated attributes (`GeneratedCodeAttribute`, `CompilerGeneratedAttribute`) and generated files (`**/obj/**/*.cs`, `**/*.g.cs`).
 
 ### Mutation Testing (Stryker.NET)
-- **Configuration**: [`stryker-config.json`](../stryker-config.json).
+- **Configurations**: 4 package-scoped profiles — [`stryker-config.json`](../stryker-config.json) (`EricksonLopez.Webhooks`), [`stryker-aspnetcore-config.json`](../stryker-aspnetcore-config.json) (`EricksonLopez.Webhooks.AspNetCore`), [`stryker-redis-config.json`](../stryker-redis-config.json) (`EricksonLopez.Webhooks.Redis`), and [`stryker-paymentgateways-config.json`](../stryker-paymentgateways-config.json) (`EricksonLopez.Webhooks.PaymentGateways`).
 - **Thresholds**:
   - `high`: 100%
   - `low`: 98%
@@ -148,7 +148,7 @@ The repository maintains **10 specialized workflows** under `.github/workflows/`
 - **`develop`**: Active staging integration for benchmark tracking.
 
 ### Semantic Versioning & Package Publishing
-1. Versioning is governed centrally by `VersionPrefix` in `Directory.Build.props` (currently `2.0.0` candidate) and automated via `release-please.yml`.
+1. Versioning is governed centrally by `VersionPrefix` in `Directory.Build.props` (currently `2.0.0` across all 4 packages and `.release-please-manifest.json`) and automated via `release-please.yml`.
 2. Release tags follow Semantic Versioning (`vX.Y.Z`).
 3. Publishing to NuGet is fully automated via `publish.yml` using NuGet OIDC Trusted Publishing, Sigstore SLSA build provenance attestations, and automatic symbol package (`.snupkg`) generation across all four packages.
 

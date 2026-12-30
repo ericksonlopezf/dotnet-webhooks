@@ -6,8 +6,8 @@ We actively provide security patches and updates for the following versions of `
 
 | Version | Supported          | Security Maintenance Status |
 | :---: | :---: | :--- |
-| **2.0.x** | :white_check_mark: | **Release Candidate (`main`)** (Hardened `.NET 10.0 LTS` release candidate) |
-| **1.0.x** | :white_check_mark: | **Active Stable Release** (Current stable NuGet.org baseline) |
+| **2.0.x** | :white_check_mark: | **Active Stable Release** (Current `PUBLISHED_IN_SYNC` NuGet.org baseline across all 4 packages on `.NET 10.0 LTS`) |
+| **1.0.x** | :white_check_mark: | **Legacy Maintenance** (Superseded by `2.0.x`; security-critical backports only) |
 | **< 1.0** | :x: | **Unsupported** |
 
 ---

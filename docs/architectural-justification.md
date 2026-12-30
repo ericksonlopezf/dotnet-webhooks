@@ -76,10 +76,10 @@ This guarantees that cryptographic comparisons leak zero timing information, ent
 
 Inbound requests verified by `WebhookValidator` enforce `X-Webhook-Timestamp` validation against `TimeProvider.System` (or a mockable time provider in tests). If `(currentTime - requestTime).Duration() > _options.TimestampTolerance` (default: 300 seconds), the request is rejected with `Error.Unauthorized("WebhookValidator.TimestampExpired")`. Intercepted packets cannot be replayed after the tolerance window expires.
 
-### Invariant 3: Resilient Outbound Dispatch with Backoff and Full Jitter
-> *Outbound dispatches MUST implement bounded retries with exponential backoff and cryptographic jitter, fast-failing on permanent 4xx errors.*
+### Invariant 3: Resilient Outbound Dispatch with Standard Resilience Delegation
+> *Outbound dispatches MUST delegate bounded retries, exponential backoff with jitter, circuit breaking, and per-attempt/total timeouts to the standard HTTP resilience pipeline (`ADR-011`), fast-failing on permanent 4xx errors and SSRF violations.*
 
-`WebhookSender` delivers payloads using a randomized jitter algorithm (`RandomNumberGenerator.GetInt32`), preventing "thundering herd" retry waves against recovering third-party servers. Non-retryable client errors (HTTP 400-499, except HTTP 408 Request Timeout and HTTP 429 Too Many Requests) abort immediately, avoiding wasted retries on invalid client URLs or bad credentials.
+`AddWebhooks()` configures `Microsoft.Extensions.Http.Resilience` (Polly v8) partitioned by subscriber authority via `SelectPipelineByAuthority()`, honoring HTTP `Retry-After` headers (up to `5m`), enforcing per-attempt timeouts (`AttemptTimeout` / `Timeout`, default `10s`) and optional `TotalTimeout` ceilings, and bypassing retries/DLQ escalation on non-retryable client errors (`4xx` other than `408`/`429`) or socket-level SSRF `SecurityViolation` failures.
 
 ### Invariant 4: Guaranteed Failure Traceability via Dead-Letter Sinks (DLQ)
 > *When maximum retry attempts are exhausted, the failed webhook envelope and delivery diagnostics MUST be deposited into an `IWebhookDeadLetterSink`.*
@@ -110,15 +110,13 @@ Internal messaging (`EricksonLopez.Messaging`) operates within trusted network b
 
 ## 4. Component Topology & Layer Allocation
 
-The package is partitioned cleanly between core transport abstractions and ASP.NET Core hosting integration:
+The ecosystem is partitioned cleanly across 4 packages separating core transport abstractions, ASP.NET Core hosting integration, distributed Redis state, and payment gateway adapters:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                 Consumer Application / Worker               │
 │               (Outbox Processor / Enterprise API)           │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-               ┌───────────────┴───────────────┐
+└──────────────┬───────────────────────────────┬──────────────┘
                │ outbound                      │ inbound
                ▼                               ▼
 ┌──────────────────────────────┐ ┌──────────────────────────────┐
@@ -127,20 +125,33 @@ The package is partitioned cleanly between core transport abstractions and ASP.N
 │                              │ │                              │
 │ Contracts:                   │ │ Contracts:                   │
 │  - IWebhookSender            │ │  - IWebhookValidator         │
-│  - IWebhookDeadLetterSink    │ │                              │
-│ Implementations:             │ │ Implementations:             │
-│  - WebhookSender             │ │  - WebhookValidator          │
-│  - WebhookSigner             │ │  - WebhookReceiverMiddleware │
-│  - InMemoryDeadLetterSink    │ │  - WebhookReceiverOptions    │
-└──────────────────────────────┘ └──────────────────────────────┘
+│  - IWebhookDeadLetterSink    │ │ Implementations:             │
+│  - IWebhookReplayDetector    │ │  - WebhookValidator          │
+│  - ITimestampedWebhookVerifier│ │  - WebhookReceiverMiddleware │
+│ Implementations:             │ │  - WebhookEndpointFilter     │
+│  - WebhookSender             │ │  - WebhookReceiverOptions    │
+│  - WebhookSigner             │ └──────────────┬───────────────┘
+│  - SafeSocketsHttpHandler    │                │ adapters
+└──────────────┬───────────────┘                ▼
+               │ distributed state   ┌──────────────────────────┐
+               ▼                     │ EricksonLopez.Webhooks.  │
+┌──────────────────────────────┐     │     PaymentGateways      │
+│ EricksonLopez.Webhooks.Redis │     │                          │
+│                              │     │ - IWebhookSignatureScheme│
+│ - RedisWebhookReplayDetector │     │ - Stripe / CardNet / Azul│
+│ - RedisWebhookDeadLetterSink │     │ - PayPal / BinancePay /  │
+└──────────────────────────────┘     │   MetaWhatsApp           │
+                                     └──────────────────────────┘
 ```
 
 ### Layer Permitted Matrix
 
 | Layer / Assembly | Permitted Responsibilities | Strictly Prohibited |
 |---|---|---|
-| **`EricksonLopez.Webhooks`** | Payload signing, HMAC computation, constant-time verification, outbound HTTP dispatch, backoff & jitter, DLQ contract | ASP.NET Core `HttpContext`, middleware, SQL queries, direct entity mappings |
-| **`EricksonLopez.Webhooks.AspNetCore`** | ASP.NET Core middleware, header extraction, request buffering, HTTP pipeline error formatting (`RFC 7807`) | Database connections, outbox polling, external message brokers |
+| **`EricksonLopez.Webhooks`** | Payload signing, HMAC computation, constant-time verification, outbound HTTP dispatch, socket-level SSRF defense, DLQ & replay contracts | ASP.NET Core `HttpContext`, middleware, Redis/SQL drivers, direct entity mappings |
+| **`EricksonLopez.Webhooks.AspNetCore`** | ASP.NET Core middleware, endpoint filters, header extraction, streaming/buffered body verification, HTTP pipeline error formatting (`RFC 7807`) | Database connections, outbox polling, external message brokers |
+| **`EricksonLopez.Webhooks.Redis`** | Distributed replay detection (`SET NX PX` / Lua rollback) and dead-letter queue persistence (`StackExchange.Redis`) | ASP.NET Core `HttpContext`, endpoint routing, outbound HTTP transport |
+| **`EricksonLopez.Webhooks.PaymentGateways`** | Gateway-specific inbound signature schemes (`Stripe`, `CardNet`, `Azul`, `PayPal`, `BinancePay`, `MetaWhatsApp`) implementing `IWebhookSignatureScheme` | Outbound HTTP dispatch, Redis connections, ASP.NET Core middleware |
 
 ---
 
@@ -149,12 +160,13 @@ The package is partitioned cleanly between core transport abstractions and ASP.N
 | Dimension | Raw `HttpClient` | `Polly` + Raw HTTP | Internal Messaging (`RabbitMQ`) | **`EricksonLopez.Webhooks`** |
 |---|---|---|---|---|
 | **Constant-Time HMAC** | None (manual) | None (manual) | N/A (broker security) | **Standardized (`FixedTimeEquals`)** |
-| **Replay Attack Defense** | None | None | Handled via deduplication | **Timestamp skew validation (`TimeProvider`)** |
-| **Cryptographic Jitter** | None | Manual Polly policy | Broker backpressure | **Built-in (`RandomNumberGenerator`)** |
-| **Dead-Letter Escalation** | None (silent drop) | None (exception thrown) | DLX / Dead-letter exchange | **`IWebhookDeadLetterSink` contract** |
-| **ASP.NET Core Buffering** | Destructive read | Destructive read | N/A | **Non-destructive (`EnableBuffering`)** |
+| **Replay Attack Defense** | None | None | Handled via deduplication | **Timestamp skew (`TimeProvider`) + distributed replay detector** |
+| **Resilience & Jitter** | None | Manual Polly policy | Broker backpressure | **Polly v8 via `Microsoft.Extensions.Http.Resilience` (`ADR-011`)** |
+| **SSRF Mitigation** | None | None | N/A | **Socket-level `ConnectCallback` + DNS rebinding blocking (`ADR-010`)** |
+| **Dead-Letter Escalation** | None (silent drop) | None (exception thrown) | DLX / Dead-letter exchange | **`IWebhookDeadLetterSink` + `RedisWebhookDeadLetterSink`** |
+| **ASP.NET Core Buffering** | Destructive read | Destructive read | N/A | **Non-destructive (`EnableBuffering`) + minimal API filter** |
 | **Native AOT & Trimming** | Yes | Depends on config | Requires broker drivers | **100% Native AOT & zero reflection** |
-| **Domain Portability** | Low (code duplication) | Medium | High (internal only) | **High (dedicated external protocol)** |
+| **Domain Portability** | Low (code duplication) | Medium | High (internal only) | **High (dedicated external protocol + 6 gateway schemes)** |
 
 ---
 
@@ -168,7 +180,7 @@ The package is partitioned cleanly between core transport abstractions and ASP.N
    - *Defense*: Clock skew checking rejects any payload with a timestamp exceeding `TimestampTolerance`.
 3. **Denial of Service via Slow Third-Party Receivers**:
    - *Risk*: Third-party endpoint takes 30 seconds per request, causing outbound workers to exhaust threads.
-   - *Defense*: Strict per-attempt timeouts (`cts.CancelAfter(_options.Timeout)`) and bounded retries.
+   - *Defense*: Strict per-attempt timeouts (`AttemptTimeout` / `Timeout`, default `10s`), optional `TotalTimeout` ceiling, and bounded Polly v8 retries partitioned by subscriber authority.
 4. **Forged Webhooks from Impersonators**:
    - *Risk*: Unauthenticated actors POST malicious events to our webhook endpoints.
    - *Defense*: `WebhookReceiverMiddleware` rejects any request lacking a valid HMAC signature matching the configured pre-shared secret key.
